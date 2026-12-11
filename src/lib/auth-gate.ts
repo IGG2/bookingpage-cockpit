@@ -1,0 +1,8 @@
+/** Bepaalt waarheen een verzoek moet worden doorgestuurd; null = doorlaten. */
+export function gate(pathname: string, o: { hasUser: boolean; demo: boolean }): string | null {
+  if (pathname === "/") return "/vandaag";
+  if (pathname.startsWith("/auth/")) return null;
+  if (o.demo) return pathname === "/login" ? "/vandaag" : null;
+  if (pathname === "/login") return o.hasUser ? "/vandaag" : null;
+  return o.hasUser ? null : "/login";
+}
