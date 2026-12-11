@@ -1,3 +1,6 @@
+import { getRepo } from "@/data";
+import { IntakeKeyAdmin } from "@/components/integrations/IntakeKeyAdmin";
+
 export const dynamic = "force-dynamic";
 
 const ITEMS = [
@@ -7,7 +10,8 @@ const ITEMS = [
   { id: "ai", name: "AI (OpenAI of Claude)", env: "AI_API_KEY", what: "Samenvattingen, antwoordvoorstellen en dagbriefing — fase 2." },
 ];
 
-export default function KoppelingenPage() {
+export default async function KoppelingenPage() {
+  const keys = await (await getRepo()).listIntakeKeys();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Koppelingen</h1>
@@ -26,6 +30,7 @@ export default function KoppelingenPage() {
           );
         })}
       </div>
+      <IntakeKeyAdmin keys={keys} />
     </div>
   );
 }

@@ -51,6 +51,18 @@ en negeert andere tabbladen. Eerst zie je een voorvertoning met **nieuw**, **bes
 Fictieve testbestanden: `tests/fixtures/prospects-fictief*.xlsx` (opnieuw maken met
 `python3 tests/fixtures/make_prospect_fixtures.py`).
 
+### Dagelijkse prospect-intake (Claude)
+
+Een geplande Claude-taak kan elke ochtend maximaal 10 geverifieerde prospects toevoegen via `POST /api/prospect-intake`.
+Die komen onder **Nieuw**, met bron, controledatum, passende dienst en aanleiding. De sleutel (alleen toevoegen,
+één werkruimte, intrekbaar, atomair te roteren) maak je aan in **Koppelingen** en zet je bij voorkeur als
+Network Secret in een aparte Claude-omgeving. Op de Pipeline-kaart kies je per prospect het kanaal
+(WhatsApp, e-mail, bellen, Instagram of een eigen instructie) en bewaar je de aanpak. Openen en verzenden doe je zelf.
+Het contactmoment leg je apart vast. Zie [docs/prospect-intake.md](docs/prospect-intake.md) en
+[docs/claude-schedule-prospecting.md](docs/claude-schedule-prospecting.md).
+Gelijktijdigheid (intrekking/rotatie tijdens een intake, daglimiet) controleer je op een wegwerp-Postgres met
+`PGHOST=… PGPORT=… PGUSER=postgres scripts/intake-concurrency-check.sh`.
+
 ## Opdrachten
 
 Volg werk per status, werkgebied of project. De kaart op Vandaag toont opdrachten die te laat, geblokkeerd of vandaag gepland zijn. Projectkaarten linken door naar hun opdrachten en tonen hoeveel er zijn afgerond. De voortgang telt afgeronde opdrachten en gebruikt de kalender van Paramaribo voor deadlines.

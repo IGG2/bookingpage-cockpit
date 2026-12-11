@@ -7,6 +7,7 @@ export type Tables = {
 };
 export type Table = keyof Tables;
 export type NewRow<T extends Table> = Omit<Partial<Tables[T]>, "id">;
+export type IntakeKeyInfo = { id: string; label: string; key_prefix: string; created_at: string; revoked_at: string | null; last_used_at: string | null };
 export type ImportedProspect = Omit<ProspectRow, "row">;
 export type ProspectImportResult = { inserted: number; existing: number };
 export type ImportedTask = Pick<Task, "title" | "workstream" | "status" | "priority" | "due_date" | "next_step" | "source_url"> & { import_key: string };
@@ -20,6 +21,11 @@ export interface Repo {
   importTasks(tasks: ImportedTask[]): Promise<number>;
   /** Atomair: alle nieuwe contacten + deals of niets. Bestaande (nummer/bron-ID) worden alleen aangevuld. */
   importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult>;
+  /** Intakesleutels van deze werkruimte, zonder hash. */
+  listIntakeKeys(): Promise<IntakeKeyInfo[]>;
+  /** Trekt de actieve sleutel in en bewaart de hash van de nieuwe (max. één actief). */
+  createIntakeKey(key: { hash: string; prefix: string; label: string }): Promise<void>;
+  revokeIntakeKey(id: string): Promise<void>;
   listRoutine(): Promise<RoutineCheck[]>;
   setRoutine(date: string, done: boolean): Promise<void>;
 }

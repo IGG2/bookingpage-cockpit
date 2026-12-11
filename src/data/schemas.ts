@@ -15,6 +15,7 @@ export const DealPatch = z.object({
   service: z.enum(SERVICE_TYPES).nullable(), value_cents: cents, currency: z.enum(CURRENCIES),
   stage: z.enum(DEAL_STAGES), probability: z.number().int().min(0).max(100), next_action: z.string().nullable(),
   next_action_date: day.nullable(), expected_close: day.nullable(),
+  outreach_channel: z.enum(CHANNELS).nullable(), outreach_note: z.string().trim().max(500).nullable().transform((v) => v || null),
 }).partial();
 const optMatch = (re: RegExp, msg: string) => opt.refine((v) => v === null || re.test(v), msg);
 export const ProjectInput = z.object({

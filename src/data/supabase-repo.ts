@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ImportedProspect, ImportedTask, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
@@ -47,6 +47,17 @@ export class SupabaseRepo implements Repo {
   /** Eén RPC = één transactie; RLS en lidmaatschap worden in de database gecontroleerd. */
   async importProspects(rows: ImportedProspect[]) {
     return this.check(await this.sb.rpc("import_prospects", { p_workspace: this.ws, p_rows: rows })) as ProspectImportResult;
+  }
+  async listIntakeKeys() {
+    return this.check(await this.sb.from("intake_keys").select("id, label, key_prefix, created_at, revoked_at, last_used_at")
+      .eq("workspace_id", this.ws).order("created_at", { ascending: false })) as IntakeKeyInfo[];
+  }
+  async createIntakeKey(key: { hash: string; prefix: string; label: string }) {
+    // Eén transactie in de database: vorige intrekken + nieuwe hash invoegen (mislukt het, dan blijft de oude actief).
+    this.check(await this.sb.rpc("rotate_intake_key", { p_workspace: this.ws, p_prefix: key.prefix, p_hash: key.hash, p_label: key.label }));
+  }
+  async revokeIntakeKey(id: string) {
+    this.check(await this.sb.from("intake_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", this.ws).eq("id", id).is("revoked_at", null));
   }
   async listRoutine() {
     return this.check(await this.sb.from("routine_checks").select("date, done").eq("workspace_id", this.ws)) as { date: string; done: boolean }[];

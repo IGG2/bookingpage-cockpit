@@ -1,7 +1,9 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { beforeAll, expect, test } from "vitest";
+import { createHash } from "node:crypto";
 import { PHONE_CASES } from "@/lib/phone";
+import { WEBSITE_CASES } from "@/lib/intake";
 
 const TABLES = [
   "workspaces", "workspace_members", "contacts", "deals", "touchpoints", "projects",
@@ -22,6 +24,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     create role authenticated;
     create role anon;
+    create role service_role bypassrls;
   `);
   for (const f of migrationFiles()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
 });
@@ -123,6 +126,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211173029_tasks.sql",
     "20261211174705_rpc_grants.sql",
     "20261211184111_prospect_import.sql",
+    "20261211193244_prospect_intake.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -236,4 +240,251 @@ test("won_at: gezet bij gewonnen, blijft bij ander bijwerken, weg bij teruggaan"
   expect(await wonAt()).toBe(first);
   await db.exec(`update deals set stage = 'offerte' where id = '${id}'`);
   expect(await wonAt()).toBeNull();
+});
+
+// ── Prospect-intake (geplande Claude-taak) ─────────────────────────────────
+
+const U3 = "00000000-0000-0000-0000-000000000301", U4 = "00000000-0000-0000-0000-000000000302";
+const W3 = "10000000-0000-0000-0000-000000000301", W4 = "10000000-0000-0000-0000-000000000302";
+// Fictieve testsleutels (geen echte geheimen)
+const TOKEN3 = "bpi_" + "A".repeat(43), TOKEN4 = "bpi_" + "B".repeat(43), REVOKED = "bpi_" + "C".repeat(43), TOKEN5 = "bpi_" + "E".repeat(43);
+const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+const today = async () => (await db.query<{ d: string }>("select ((now() at time zone 'America/Paramaribo')::date)::text as d")).rows[0].d;
+const item = (n: number, p: Record<string, unknown> = {}, contact: Record<string, unknown> = { phone: `+597 555 1${String(n).padStart(3, "0")}`, whatsapp: true }) => ({
+  company: `Fictieve Intake Salon ${n}`, industry: "Nagelstudio", location: "Paramaribo", service_fit: "booking",
+  fit_reason: "Boekt nu alleen via DM; geen online agenda zichtbaar.", source_url: `https://voorbeeld.example/salon-${n}`,
+  source_checked_on: TODAY, contact, ...p,
+});
+let TODAY = "";
+/** Zoals in productie: alleen de Edge Function (service_role) roept de intake-RPC aan. */
+const intake = async (token: string | null, items: unknown) => {
+  await db.exec("set role service_role");
+  try {
+    return (await db.query<{ r: Record<string, number | string> }>("select public.intake_prospects($1, $2::jsonb) as r", [token, JSON.stringify(items)])).rows[0].r;
+  } finally {
+    await db.exec("reset role");
+  }
+};
+const count = async (table: string, ws: string, extra = "") =>
+  (await db.query<{ n: number }>(`select count(*)::int as n from ${table} where workspace_id = '${ws}' ${extra}`)).rows[0].n;
+
+test("intake: setup sleutels per werkruimte", async () => {
+  TODAY = await today();
+  await db.exec(`
+    insert into auth.users values ('${U3}'), ('${U4}');
+    insert into workspaces (id, name) values ('${W3}', 'Intake 3'), ('${W4}', 'Intake 4');
+    insert into workspace_members values ('${W3}', '${U3}'), ('${W4}', '${U4}');
+    insert into intake_keys (workspace_id, key_prefix, key_hash) values
+      ('${W3}', 'bpi_AAAAAA', '${sha(TOKEN3)}'), ('${W4}', 'bpi_BBBBBB', '${sha(TOKEN4)}');
+    insert into intake_keys (workspace_id, key_prefix, key_hash, revoked_at) values ('${W3}', 'bpi_CCCCCC', '${sha(REVOKED)}', now());
+  `);
+  // Maximaal één actieve sleutel per werkruimte
+  await expect(db.exec(`insert into intake_keys (workspace_id, key_prefix, key_hash) values ('${W3}', 'bpi_DDDDDD', '${sha("x")}')`)).rejects.toThrow(/intake_keys_one_active/);
+});
+
+test("intake 401: geen, ongeldige, onbekende of ingetrokken sleutel", async () => {
+  for (const t of [null, "", "geheim", "bpi_kort", "bpi_" + "Z".repeat(43), REVOKED]) {
+    await expect(intake(t, [item(1)]), String(t)).rejects.toThrow(/unauthorized/);
+  }
+  expect(await count("contacts", W3)).toBe(0);
+});
+
+test("intake: nieuw in de werkruimte van de sleutel, fase Nieuw door Cockpit, bron en aanleiding bewaard; alleen tellingen terug", async () => {
+  const r = await intake(TOKEN3, [
+    item(1),
+    item(2, { service_fit: "website" }, { email: "Info@Voorbeeld.example" }),
+    item(3, {}, { phone: "555 1003" }),
+    item(4, {}, { instagram: "@Fictief.Salon", website: "https://www.fictief-salon.example/boeken" }),
+  ]);
+  expect(r).toEqual({ dag: TODAY, ontvangen: 4, nieuw: 4, dubbel: 0, limiet: 0, resterend_vandaag: 6 });
+  expect(await count("contacts", W3)).toBe(4);
+  expect(await count("contacts", W4)).toBe(0);
+  const rows = (await db.query<Record<string, unknown>>(`select c.name, c.phone_e164, c.whatsapp_ok, c.email, c.instagram, c.source_channel,
+      c.source_url, c.source_checked_on::text as checked, c.pitch, c.origin, d.stage, d.service, d.next_action_date::text as nad
+    from contacts c join deals d on d.contact_id = c.id where c.workspace_id = '${W3}' order by c.name`)).rows;
+  expect(rows.map((x) => [x.name, x.stage, x.service, x.source_channel, x.whatsapp_ok])).toEqual([
+    ["Fictieve Intake Salon 1", "nieuw", "booking", "whatsapp", true],
+    ["Fictieve Intake Salon 2", "nieuw", "website", "mail", null],
+    ["Fictieve Intake Salon 3", "nieuw", "booking", "telefoon", false],
+    ["Fictieve Intake Salon 4", "nieuw", "booking", "instagram", null],
+  ]);
+  expect(rows[0]).toMatchObject({ phone_e164: "+5975551001", source_url: "https://voorbeeld.example/salon-1", checked: TODAY,
+    pitch: "Boekt nu alleen via DM; geen online agenda zichtbaar.", origin: "intake", nad: TODAY });
+  expect(rows[1].email).toBe("info@voorbeeld.example");
+  expect(rows[3].instagram).toBe("fictief.salon");
+});
+
+test("intake bron/validatie: ongeldige bron, datum of contact weigert de hele batch", async () => {
+  const before = await count("contacts", W3);
+  const old = new Date(Date.parse(TODAY) - 31 * 86400000).toISOString().slice(0, 10);
+  const future = new Date(Date.parse(TODAY) + 2 * 86400000).toISOString().slice(0, 10);
+  const bad: [string, unknown][] = [
+    ["relatieve bron", item(10, { source_url: "/salon" })],
+    ["ftp-bron", item(10, { source_url: "ftp://voorbeeld.example/x" })],
+    ["javascript-bron", item(10, { source_url: "javascript:alert(1)" })],
+    ["bron met inlog", item(10, { source_url: "https://user:pw@voorbeeld.example/" })],
+    ["bron zonder domein", item(10, { source_url: "https://localhost/x" })],
+    ["controle te oud", item(10, { source_checked_on: old })],
+    ["controle in de toekomst", item(10, { source_checked_on: future })],
+    ["onbekende dienst", item(10, { service_fit: "app" })],
+    ["korte aanleiding", item(10, { fit_reason: "kort" })],
+    ["geen locatie", item(10, { location: "" })],
+    ["geen contact", item(10, {}, {})],
+    ["ongeldig nummer", item(10, {}, { phone: "+597 12" })],
+    ["ongeldige e-mail", item(10, {}, { email: "geen-mail" })],
+    ["onbekend veld", item(10, { stage: "gewonnen" })],
+    ["onbekend contactveld", item(10, {}, { phone: "+597 555 1010", fax: "x" })],
+    ["nummer als getal", item(10, {}, { phone: 5551010 })],
+    ["whatsapp als tekst", item(10, {}, { phone: "+597 555 1010", whatsapp: "ja" })],
+    ["e-mail null", item(10, {}, { phone: "+597 555 1010", email: null })],
+    ["lege branche", item(10, { industry: " " })],
+    ["bedrijfsnaam als getal", item(10, { company: 12345 })],
+    ["contact als lijst", item(10, {}, [] as unknown as Record<string, unknown>)],
+    ["telefoon > 40 tekens", item(10, {}, { phone: "+597 555 1010" + " ".repeat(20) + "-".repeat(10) })],
+    ["dubbel @ in Instagram", item(10, {}, { instagram: "@@fictief" })],
+    ["onmogelijke datum", item(10, { source_checked_on: TODAY.slice(0, 8) + "32" })],
+  ];
+  for (const [why, it] of bad) await expect(intake(TOKEN3, [item(11), it]), why).rejects.toThrow(/invalid_item 1/);
+  await expect(intake(TOKEN3, [])).rejects.toThrow(/invalid_batch/);
+  await expect(intake(TOKEN3, Array.from({ length: 11 }, (_, i) => item(20 + i)))).rejects.toThrow(/invalid_batch/);
+  expect(await count("contacts", W3)).toBe(before);
+});
+
+test("intake dubbel/replay: zelfde batch nog eens, of bestaand contact, verandert niets aan contacten, deals en taken", async () => {
+  // Bestaand (geïmporteerd/handmatig) contact met deal in gesprek en een taak
+  await db.exec(`
+    insert into contacts (id, workspace_id, name, phone) values ('30000000-0000-0000-0000-000000000301', '${W3}', 'Handmatige Salon', '+597 555 1999');
+    insert into deals (workspace_id, contact_id, stage, next_action) values ('${W3}', '30000000-0000-0000-0000-000000000301', 'gesprek', 'Demo tonen');
+    insert into tasks (workspace_id, title, workstream) values ('${W3}', 'Bestaande taak', 'sales');
+  `);
+  const snapshot = async () => (await db.query(`select c.name, c.phone, c.email, c.pitch, d.stage, d.next_action
+    from contacts c join deals d on d.contact_id = c.id where c.workspace_id = '${W3}' order by c.name`)).rows;
+  const before = await snapshot();
+  const r = await intake(TOKEN3, [
+    item(1), // replay
+    item(2, {}, { email: "INFO@voorbeeld.example" }), // zelfde e-mail
+    item(50, { company: "Andere Naam" }, { phone: "0555-1999", whatsapp: true }), // nummer van handmatig contact
+    item(51, { company: "fictieve intake salon 3" }, { email: "nieuw@voorbeeld.example" }), // zelfde naam
+    item(52, { company: "Weer Andere Naam" }, { website: "HTTPS://Fictief-Salon.example/boeken/?ref=x#top" }), // zelfde bedrijfssite
+  ]);
+  expect(r).toMatchObject({ nieuw: 0, dubbel: 5, limiet: 0, resterend_vandaag: 6 });
+  expect(await snapshot()).toEqual(before);
+  expect(await count("tasks", W3)).toBe(1);
+});
+
+test("intake daglimiet: max. 10 nieuw per dag in Paramaribo; dubbel telt niet mee; gisteren telt niet", async () => {
+  // Intake van gisteren (lokale dag) telt niet mee voor vandaag
+  await db.exec(`insert into contacts (workspace_id, name, origin, created_at) values
+    ('${W3}', 'Gisteren 1', 'intake', ((('${TODAY}'::date - 1) + time '12:00') at time zone 'America/Paramaribo'))`);
+  const a = await intake(TOKEN3, Array.from({ length: 5 }, (_, i) => item(60 + i)));
+  expect(a).toMatchObject({ nieuw: 5, limiet: 0, resterend_vandaag: 1 });
+  const b = await intake(TOKEN3, [item(1), ...Array.from({ length: 4 }, (_, i) => item(70 + i))]);
+  expect(b).toMatchObject({ nieuw: 1, dubbel: 1, limiet: 3, resterend_vandaag: 0 });
+  const c = await intake(TOKEN3, [item(80)]);
+  expect(c).toMatchObject({ nieuw: 0, limiet: 1, resterend_vandaag: 0 });
+  expect(await count("contacts", W3, "and origin = 'intake' and created_at > now() - interval '1 hour'")).toBe(10);
+  // Andere werkruimte heeft een eigen limiet
+  expect(await intake(TOKEN4, [item(90)])).toMatchObject({ nieuw: 1, resterend_vandaag: 9 });
+});
+
+test("website-normalisatie in SQL is exact gelijk aan TypeScript", async () => {
+  for (const [raw, canonical, key] of WEBSITE_CASES) {
+    const r = await db.query<{ c: string; k: string }>("select public.website_canonical($1) as c, public.website_key($1) as k", [raw]);
+    expect(r.rows[0], raw).toEqual({ c: canonical, k: key });
+  }
+});
+
+test("intake website: verschillende profielen op één domein blijven apart; zelfde bedrijfssite is dubbel", async () => {
+  const r = await intake(TOKEN4, [
+    item(91, {}, { website: "https://social.example/salon.een" }),
+    item(92, {}, { website: "https://social.example/salon.twee" }),
+  ]);
+  expect(r).toMatchObject({ nieuw: 2, dubbel: 0 });
+  expect(await intake(TOKEN4, [item(93, {}, { website: "https://WWW.Social.Example/salon.een/?utm=x" })])).toMatchObject({ nieuw: 0, dubbel: 1 });
+  expect(await intake(TOKEN4, [item(94, {}, { website: "https://social.example/Salon.Een" })])).toMatchObject({ nieuw: 1 }); // pad exact
+  const stored = await db.query<{ website: string }>(`select website from contacts where workspace_id = '${W4}' and website is not null order by website`);
+  expect(stored.rows.map((x) => x.website)).toEqual(["https://social.example/Salon.Een", "https://social.example/salon.een", "https://social.example/salon.twee"]);
+});
+
+const rotate = (user: string | null, ws: string, prefix: string, hash: string) => {
+  const q = () => db.query<{ id: string }>("select public.rotate_intake_key($1, $2, $3) as id", [ws, prefix, hash]);
+  if (user) return asUser(user, q);
+  return (async () => { await db.exec("set role anon"); try { return await q(); } finally { await db.exec("reset role"); } })();
+};
+const activeKeys = async (ws: string) =>
+  (await db.query<{ key_prefix: string }>(`select key_prefix from intake_keys where workspace_id = '${ws}' and revoked_at is null`)).rows.map((x) => x.key_prefix);
+
+test("rotatie: atomair rollover — oude sleutel 401, nieuwe werkt, altijd precies één actief", async () => {
+  await rotate(U3, W3, "bpi_EEEEEE", sha(TOKEN5));
+  expect(await activeKeys(W3)).toEqual(["bpi_EEEEEE"]);
+  await expect(intake(TOKEN3, [item(95)])).rejects.toThrow(/unauthorized/);
+  expect(await intake(TOKEN5, [item(95)])).toMatchObject({ ontvangen: 1 }); // W3 zit vandaag al op de limiet
+});
+
+test("rotatie: mislukte insert schakelt de werkende sleutel niet uit", async () => {
+  await expect(rotate(U3, W3, "bpi_FFFFFF", "geen-hash")).rejects.toThrow(/check/);
+  await expect(rotate(U3, W3, "bpi_FFFFFF", sha(TOKEN4))).rejects.toThrow(/duplicate|unique/); // hash bestaat al
+  await expect(rotate(U3, W3, "fout", sha("bpi_" + "F".repeat(43)))).rejects.toThrow(/check/);
+  expect(await activeKeys(W3)).toEqual(["bpi_EEEEEE"]);
+  expect(await intake(TOKEN5, [item(96)])).toMatchObject({ ontvangen: 1 });
+});
+
+test("rotatie: alleen voor leden van de eigen werkruimte; anon mag niet", async () => {
+  const H = sha("bpi_" + "G".repeat(43));
+  await expect(rotate(U4, W3, "bpi_GGGGGG", H)).rejects.toThrow(/forbidden/);
+  await expect(rotate(U3, W4, "bpi_GGGGGG", H)).rejects.toThrow(/forbidden/);
+  await expect(rotate(null, W3, "bpi_GGGGGG", H)).rejects.toThrow(/permission denied/);
+  expect(await activeKeys(W3)).toEqual(["bpi_EEEEEE"]);
+  expect(await activeKeys(W4)).toEqual(["bpi_BBBBBB"]);
+  expect(await intake(TOKEN4, [item(97)])).toMatchObject({ nieuw: 1 });
+});
+
+test("DB-intake is niet direct aanroepbaar door anon of authenticated; functie is SECURITY INVOKER", async () => {
+  await db.exec("set role anon");
+  try {
+    await expect(db.query("select public.intake_prospects($1, $2::jsonb)", [TOKEN4, JSON.stringify([item(98)])])).rejects.toThrow(/permission denied/);
+    await expect(db.query("select public.rotate_intake_key($1, 'bpi_ZZZZZZ', $2)", [W4, sha("z")])).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  await asUser(U4, async () => {
+    await expect(db.query("select public.intake_prospects($1, $2::jsonb)", [TOKEN4, JSON.stringify([item(98)])])).rejects.toThrow(/permission denied/);
+  });
+  const fn = await db.query<{ secdef: boolean; cfg: string[] }>("select prosecdef as secdef, proconfig as cfg from pg_proc where proname = 'intake_prospects'");
+  expect(fn.rows[0]).toEqual({ secdef: false, cfg: ['search_path=""'] });
+  const grants = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r
+    where has_function_privilege(r.oid, 'public.intake_prospects(text, jsonb)', 'execute') and r.rolname in ('public','anon','authenticated','service_role')`);
+  expect(grants.rows.map((x) => x.r)).toEqual(["service_role"]);
+  // service_role leest geen andere sleutelkolommen dan nodig en kan sleutels niet aanmaken of intrekken
+  await db.exec("set role service_role");
+  try {
+    await expect(db.query("select label from intake_keys")).rejects.toThrow(/permission denied/);
+    await expect(db.exec("update intake_keys set revoked_at = now()")).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`insert into intake_keys (workspace_id, key_prefix, key_hash) values ('${W4}', 'bpi_ZZZZZZ', '${sha("z")}')`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+});
+
+test("intake rechten: anon leest niets; ingelogde leden lezen geen hash, kunnen intrekken maar niet heractiveren", async () => {
+  await db.exec("set role anon");
+  try {
+    await expect(db.query("select id from contacts")).rejects.toThrow(/permission denied/);
+    await expect(db.query("select id from intake_keys")).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select public.import_prospects('${W3}', '[]'::jsonb)`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  await asUser(U3, async () => {
+    await expect(db.query("select public.intake_prospects($1, '[]'::jsonb)", [TOKEN3])).rejects.toThrow(/permission denied/);
+    await expect(db.query("select key_hash from intake_keys")).rejects.toThrow(/permission denied/);
+    const visible = await db.query<{ key_prefix: string }>("select key_prefix from intake_keys where revoked_at is null");
+    expect(visible.rows).toEqual([{ key_prefix: "bpi_EEEEEE" }]);
+    await db.exec("update intake_keys set revoked_at = now() where revoked_at is null");
+    await expect(db.exec("update intake_keys set revoked_at = null")).rejects.toThrow(/niet opnieuw/);
+  });
+  await expect(intake(TOKEN5, [item(99)])).rejects.toThrow(/unauthorized/);
+  // Lid van W4 ziet de sleutels van W3 niet
+  const other = await asUser(U4, async () => (await db.query<{ workspace_id: string }>("select distinct workspace_id from intake_keys")).rows);
+  expect(other).toEqual([{ workspace_id: W4 }]);
 });
