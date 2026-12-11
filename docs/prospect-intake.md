@@ -100,7 +100,7 @@ update public.intake_keys set revoked_at = now() where revoked_at is null;
 
 ## Deployvolgorde
 
-1. **Migratie** `supabase/migrations/20261212120000_prospect_intake.sql` toepassen. Tot de Edge Function draait, kan er niets via intake binnenkomen: de RPC is alleen voor `service_role`.
+1. **Migratie** `supabase/migrations/20261211193244_prospect_intake.sql` toepassen. Tot de Edge Function draait, kan er niets via intake binnenkomen: de RPC is alleen voor `service_role`.
 2. **Edge Function** in hetzelfde Supabase-project deployen, met alleen deze twee bestanden:
    - `supabase/functions/prospect-intake/index.ts`
    - `supabase/functions/prospect-intake/handler.ts`
