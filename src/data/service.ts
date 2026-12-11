@@ -1,11 +1,26 @@
+import { normalizePhone } from "@/lib/phone";
+import { classifyProspects, type ParsedProspects } from "@/lib/prospects";
 import { localDay } from "@/lib/today";
 import type { DealStage } from "@/lib/types";
 import type { Repo } from "./repo";
 import { QuickAddLeadInput, TouchpointInput, type QuickAddLead, type TouchpointIn } from "./schemas";
 
-/** Lead in één keer: contact + deal met eerste stap vandaag. */
+export class DuplicateContactError extends Error {
+  constructor(public contactName: string) { super(`Dit nummer hoort al bij ${contactName}.`); }
+}
+
+/** Contact met hetzelfde (genormaliseerde) nummer in deze werkruimte, of undefined. */
+export async function findContactByPhone(repo: Repo, phone: string | null | undefined) {
+  const e164 = normalizePhone(phone);
+  if (!e164) return undefined;
+  return (await repo.list("contacts")).find((c) => (c.phone_e164 ?? normalizePhone(c.phone)) === e164);
+}
+
+/** Lead in één keer: contact + deal met eerste stap vandaag. Een bekend nummer maakt geen dubbel contact. */
 export async function quickAddLead(repo: Repo, input: QuickAddLead, now = new Date()) {
   const v = QuickAddLeadInput.parse(input);
+  const same = await findContactByPhone(repo, v.phone);
+  if (same) throw new DuplicateContactError(same.name);
   const c = await repo.insert("contacts", { name: v.name, phone: v.phone, source_channel: v.channel });
   const d = await repo.insert("deals", { contact_id: c.id, stage: "nieuw", next_action: "Eerste bericht sturen", next_action_date: localDay(now) });
   return { dealId: d.id, contactId: c.id };
@@ -27,7 +42,7 @@ export async function logTouchpoint(repo: Repo, input: TouchpointIn, now = new D
 
 /** Fase wijzigen; 'gewonnen' maakt (eenmalig) een project aan. */
 export async function moveDeal(repo: Repo, id: string, stage: DealStage) {
-  await repo.update("deals", id, { stage });
+  await repo.update("deals", id, { stage }); // won_at volgt via database-trigger (en MemoryRepo)
   if (stage !== "gewonnen") return;
   if ((await repo.list("projects")).some((p) => p.deal_id === id)) return;
   const deal = (await repo.list("deals")).find((d) => d.id === id)!;
@@ -40,13 +55,36 @@ export async function getDashboardData(repo: Repo) {
     repo.list("contacts"), repo.list("deals"), repo.list("touchpoints"), repo.list("projects"), repo.list("payments"),
     repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(),
   ]);
-  const name = new Map(contacts.map((c) => [c.id, c.name]));
+  const byId = new Map(contacts.map((c) => [c.id, c]));
   const lastOut = new Map<string, string>();
   for (const t of touchpoints) if (t.direction === "uit" && (!lastOut.has(t.contact_id) || t.at > lastOut.get(t.contact_id)!)) lastOut.set(t.contact_id, t.at);
   return {
     contacts,
-    deals: deals.map((d) => ({ ...d, contact_name: name.get(d.contact_id) ?? "Onbekend", last_touch_at: lastOut.get(d.contact_id) ?? null })),
+    deals: deals.map((d) => {
+      const c = byId.get(d.contact_id);
+      return {
+        ...d, contact_name: c?.name ?? "Onbekend", last_touch_at: lastOut.get(d.contact_id) ?? null,
+        contact_phone_e164: c?.phone_e164 ?? normalizePhone(c?.phone), contact_priority: c?.priority ?? null,
+        contact_pitch: c?.pitch ?? null, contact_phase: c?.source_phase ?? null,
+      };
+    }),
     touchpoints, projects, payments, subs, rates, goals, notes, routine, touchpointCount: touchpoints.length,
   };
 }
 export type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
+
+/** Voorvertoning: nieuw / bestaand / ongeldig ten opzichte van de contacten in deze werkruimte. */
+export async function previewProspects(repo: Repo, parsed: ParsedProspects) {
+  return classifyProspects(parsed, await repo.list("contacts"));
+}
+
+/** Importeert alle geldige rijen in één atomaire stap; ongeldige rijen worden overgeslagen. */
+export async function importProspects(repo: Repo, parsed: ParsedProspects) {
+  const rows = parsed.rows.map((r) => {
+    const { row, ...rest } = r;
+    void row;
+    return rest;
+  });
+  const result = rows.length ? await repo.importProspects(rows) : { inserted: 0, existing: 0 };
+  return { ...result, invalid: parsed.invalid.length };
+}

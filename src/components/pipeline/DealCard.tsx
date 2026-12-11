@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { formatMoney, parseAmount } from "@/lib/money";
+import { WhatsAppPanel } from "./WhatsAppPanel";
 import { CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
@@ -35,7 +36,13 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
         <button className="font-medium text-left hover:underline" onClick={() => setEdit((v) => !v)}>{deal.contact_name}</button>
         <span className="text-muted whitespace-nowrap">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
       </div>
-      {deal.service && <span className="pill">{SERVICE_LABELS[deal.service]}</span>}
+      {(deal.service || deal.contact_priority || deal.contact_phase) && (
+        <div className="flex flex-wrap gap-1">
+          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/30!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
+          {deal.service && <span className="pill">{SERVICE_LABELS[deal.service]}</span>}
+          {deal.contact_phase && <span className="pill text-muted">{deal.contact_phase}</span>}
+        </div>
+      )}
       {open && (
         <p className={overdue ? "text-danger" : "text-muted"}>
           {deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
@@ -44,6 +51,8 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
       <select aria-label={`Fase van ${deal.contact_name}`} value={deal.stage} onChange={(e) => onMove(deal.id, e.target.value as DealStage)} className="input py-1">
         {DEAL_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
       </select>
+      {deal.contact_pitch && <p className="text-xs text-muted" title="Aanhaakpunt (intern)">💡 {deal.contact_pitch}</p>}
+      <WhatsAppPanel deal={deal} />
       {edit && (
         <form action={save} className="space-y-2 border-t border-line pt-2">
           <div className="grid grid-cols-3 gap-2">

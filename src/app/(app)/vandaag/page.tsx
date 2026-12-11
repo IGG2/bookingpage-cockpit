@@ -13,6 +13,7 @@ import { funnel, goalProgress } from "@/lib/funnel";
 import { sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay, todayItems } from "@/lib/today";
 import { dailyBriefing, withoutBriefed } from "@/lib/briefing";
+import { pipelineToday } from "@/lib/pipeline";
 import { TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function VandaagPage() {
 
   const since = subDays(todayDate, 90).toISOString().slice(0, 10);
   const f = funnel(data.deals.filter((d) => d.created_at.slice(0, 10) >= since), data.touchpoints.filter((t) => t.at.slice(0, 10) >= since).length);
+  const pipeToday = pipelineToday(data.deals, now);
   const openDeals = data.deals.filter((d) => d.stage !== "gewonnen" && d.stage !== "verloren");
   const waiting = openDeals.filter((d) => d.stage === "offerte");
   const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
@@ -134,6 +136,10 @@ export default async function VandaagPage() {
           <div className="text-3xl font-semibold">{openDeals.length}</div>
           <p className="mt-2 text-xs text-muted">
             {waiting.length > 0 ? <><span className="font-medium text-ink">{waiting.length} wachten op reactie:</span> {waiting.map((d) => d.contact_name).join(", ")}</> : "Geen offertes open."}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-2 text-xs" data-testid="deals-vandaag">
+            <Link href="/pipeline?vandaag=nieuw" className="pill">{pipeToday.added.length} nieuw vandaag</Link>
+            <Link href="/pipeline?vandaag=gewonnen" className="pill">{pipeToday.won.length} gewonnen vandaag</Link>
           </p>
         </section>
 

@@ -30,11 +30,18 @@ export type SubscriptionStatus = "actief" | "gepauzeerd" | "gestopt";
 export type Contact = {
   id: string; name: string; company: string | null; industry: string | null; phone: string | null;
   email: string | null; instagram: string | null; source_channel: Channel | null; created_at: string;
+  /** Genormaliseerd nummer (E.164), uniek per werkruimte; gezet door database/service. */
+  phone_e164: string | null;
+  /** Bronvelden uit de prospectlijst; een herimport vult alleen lege velden aan. */
+  source_id: string | null; priority: "A" | "B" | "C" | "D" | "X" | null; pitch: string | null;
+  source_status: string | null; source_phase: string | null; source_note: string | null; location: string | null;
 };
 export type Deal = {
   id: string; contact_id: string; service: ServiceType | null; value_cents: number; currency: Currency;
   stage: DealStage; probability: number; next_action: string | null; next_action_date: string | null;
   expected_close: string | null; created_at: string;
+  /** Moment waarop de deal naar 'gewonnen' ging (null als niet gewonnen). */
+  won_at: string | null;
 };
 export type Touchpoint = {
   id: string; contact_id: string; channel: Channel; direction: "in" | "uit"; note: string | null;

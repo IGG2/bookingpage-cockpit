@@ -1,3 +1,4 @@
+import type { ProspectRow } from "@/lib/prospects";
 import type { Contact, Deal, FxRate, Goal, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
@@ -6,6 +7,8 @@ export type Tables = {
 };
 export type Table = keyof Tables;
 export type NewRow<T extends Table> = Omit<Partial<Tables[T]>, "id">;
+export type ImportedProspect = Omit<ProspectRow, "row">;
+export type ProspectImportResult = { inserted: number; existing: number };
 export type ImportedTask = Pick<Task, "title" | "workstream" | "status" | "priority" | "due_date" | "next_step" | "source_url"> & { import_key: string };
 
 /** Opslag-interface; zelfde contract voor Supabase en de in-memory demo. */
@@ -15,6 +18,8 @@ export interface Repo {
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
   importTasks(tasks: ImportedTask[]): Promise<number>;
+  /** Atomair: alle nieuwe contacten + deals of niets. Bestaande (nummer/bron-ID) worden alleen aangevuld. */
+  importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult>;
   listRoutine(): Promise<RoutineCheck[]>;
   setRoutine(date: string, done: boolean): Promise<void>;
 }

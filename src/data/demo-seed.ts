@@ -9,7 +9,7 @@ const ts = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
 export async function seedDemo(repo: MemoryRepo) {
   const c = async (name: string, industry: string, ch: "whatsapp" | "instagram" | "facebook", phone?: string) =>
     (await repo.insert("contacts", { name, industry, source_channel: ch, phone: phone ?? null })).id;
-  const glow = await c("Salon Glow", "Kapsalon", "whatsapp", "+597 812 3456");
+  const glow = await c("Salon Glow", "Kapsalon", "whatsapp", "+597 555 0190");
   const joy = await c("Nails by Joy", "Nagelstudio", "instagram");
   const ray = await c("Coach Ray Fit", "Coach", "whatsapp");
   const kev = await c("Barber Kev", "Barbershop", "facebook");
@@ -20,8 +20,8 @@ export async function seedDemo(repo: MemoryRepo) {
   await repo.insert("deals", { contact_id: joy, service: "booking", value_cents: 35000, currency: "USD", stage: "gesprek", probability: 40, next_action: "Demo sturen", next_action_date: d(0), expected_close: d(14) });
   await repo.insert("deals", { contact_id: ray, service: "website", value_cents: 60000, currency: "USD", stage: "benaderd", probability: 20, next_action: null, next_action_date: null, expected_close: d(25) });
   await repo.insert("deals", { contact_id: lux, service: "booking", value_cents: 300000, currency: "SRD", stage: "nieuw", probability: 10, next_action: "Eerste bericht sturen", next_action_date: d(2) });
-  const won = await repo.insert("deals", { contact_id: kev, service: "booking", value_cents: 40000, currency: "USD", stage: "gewonnen", probability: 100 });
-  await repo.insert("deals", { contact_id: mama, service: "bestel", value_cents: 500000, currency: "SRD", stage: "gewonnen", probability: 100 });
+  const won = await repo.insert("deals", { contact_id: kev, service: "booking", value_cents: 40000, currency: "USD", stage: "gewonnen", probability: 100, won_at: ts(-20) });
+  await repo.insert("deals", { contact_id: mama, service: "bestel", value_cents: 500000, currency: "SRD", stage: "gewonnen", probability: 100, won_at: ts(-30) });
 
   for (const [cid, ch, dir, n, rep] of [
     [glow, "whatsapp", "uit", -4, false], [joy, "instagram", "uit", -3, true], [joy, "instagram", "in", -2, false],
