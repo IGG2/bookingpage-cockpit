@@ -12,7 +12,7 @@ import { mrr } from "@/lib/mrr";
 import { funnel, goalProgress } from "@/lib/funnel";
 import { sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay, todayItems } from "@/lib/today";
-import { dailyBriefing } from "@/lib/briefing";
+import { dailyBriefing, withoutBriefed } from "@/lib/briefing";
 import { TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +27,10 @@ export default async function VandaagPage() {
   const [data, tasks] = await Promise.all([getDashboardData(repo), repo.list("tasks")]);
   const rate = latestRate(data.rates, now);
 
-  const items = todayItems(data.deals, data.projects, now);
   const briefing = dailyBriefing({ deals: data.deals, projects: data.projects, tasks }, now);
+  const allItems = todayItems(data.deals, data.projects, now);
+  // Klantopvolging die al als actie in de briefing staat niet herhalen; deadlines en overige klanten blijven.
+  const items = withoutBriefed(allItems, briefing);
   const stats = taskStats(tasks, today);
   const attention = sortTasks(tasks.filter((task) => task.status !== "afgerond" && (
     task.status === "geblokkeerd" || (task.due_date !== null && task.due_date <= today)
@@ -93,10 +95,12 @@ export default async function VandaagPage() {
         {/* Vandaag doen */}
         <section className="card md:col-span-2" data-testid="kaart-vandaag">
           <h2 className="card-title">Vandaag doen <span className="text-muted font-normal">{items.length} items</span></h2>
-          {items.length === 0 ? <p className="text-sm text-muted">Niets op te volgen. Tijd voor nieuwe outreach.</p> : (
+          {items.length === 0 ? (
+            <p className="text-sm text-muted">{allItems.length > 0 ? "Alles voor vandaag staat al in de dagbriefing hierboven." : "Niets op te volgen. Tijd voor nieuwe outreach."}</p>
+          ) : (
             <ul className="divide-y divide-line">
               {items.slice(0, 6).map((i, n) => (
-                <li key={n}>
+                <li key={n} data-testid="vandaag-item">
                   <Link href={i.href} className="flex items-start gap-3 py-2 hover:bg-bg rounded-lg px-1">
                     <span data-overdue={i.overdue} className={`mt-1.5 size-2 rounded-full shrink-0 ${i.overdue ? "bg-danger" : "bg-gold"}`} />
                     <span className="flex-1">

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { dailyBriefing } from "@/lib/briefing";
+import { dailyBriefing, withoutBriefed } from "@/lib/briefing";
+import { todayItems } from "@/lib/today";
 import type { Task } from "@/lib/types";
 import { deal, project } from "../fixtures";
 
@@ -91,4 +92,37 @@ test("maximaal 5 acties, tellingen over alles, samenvatting in gewone taal", () 
   expect(b.counts).toEqual({ overdueTasks: 6, blockedTasks: 1, followUps: 1 });
   expect(b.more).toBe(3);
   expect(b.summary).toBe("6 opdrachten te laat, 1 geblokkeerd en 1 klant om op te volgen.");
+});
+
+test("Vandaag doen: klanten die al als actie in de briefing staan vallen weg, de rest blijft in volgorde", () => {
+  const deals = [
+    d({ id: "a", next_action_date: "2026-12-04" }), d({ id: "b", next_action_date: "2026-12-05" }),
+    d({ id: "c", next_action_date: "2026-12-06" }), d({ id: "e", next_action_date: "2026-12-07" }),
+    d({ id: "f", next_action_date: "2026-12-08" }), d({ id: "g", next_action_date: "2026-12-11" }),
+  ];
+  const projects = [
+    project({ id: "p2", name: "Later", stage: "bouw", deadline: "2026-12-15" }),
+    project({ id: "p1", name: "Vroeg", stage: "bouw", deadline: "2026-12-10" }),
+  ];
+  const items = todayItems(deals, projects, now);
+  const b = dailyBriefing({ deals, projects, tasks: [] }, now);
+  expect(b.actions.map((a) => a.id)).toEqual(["a", "b", "c", "e", "f"]);
+  const rest = withoutBriefed(items, b);
+  // deal g valt buiten de eerste vijf en blijft zichtbaar; beide deadlines blijven, in de oorspronkelijke volgorde
+  expect(rest.map((i) => i.href)).toEqual(items.filter((i) => !["a", "b", "c", "e", "f"].some((id) => i.href === `/pipeline#${id}`)).map((i) => i.href));
+  expect(rest.map((i) => i.title)).toEqual(["Deadline Vroeg", "g opvolgen", "Deadline Later"]);
+});
+
+test("Vandaag doen: vergelijking op directe deal-link, niet op titel", () => {
+  const deals = [d({ id: "x", next_action_date: "2026-12-10" }), { ...d({ id: "y", next_action_date: "2026-12-11" }), contact_name: "x" }];
+  const b = dailyBriefing({ deals: [deals[0]], projects: [], tasks: [] }, now);
+  const rest = withoutBriefed(todayItems(deals, [], now), b);
+  // zelfde titel "x opvolgen", andere deal → blijft staan
+  expect(rest.map((i) => i.href)).toEqual(["/pipeline#y"]);
+});
+
+test("Vandaag doen: alles al in de briefing → lege lijst", () => {
+  const deals = [d({ id: "a", next_action_date: "2026-12-11" })];
+  const b = dailyBriefing({ deals, projects: [], tasks: [] }, now);
+  expect(withoutBriefed(todayItems(deals, [], now), b)).toEqual([]);
 });

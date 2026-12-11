@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { taskIsOverdue, taskStats, tasksHref } from "./tasks";
-import { localDay, todayItems, TZ, type DealWithContact } from "./today";
+import { localDay, todayItems, TZ, type DealWithContact, type TodayItem } from "./today";
 import { TASK_PRIORITIES, type Project, type Task } from "./types";
 
 export type BriefingAction = {
@@ -97,4 +97,14 @@ export function dailyBriefing(
     more: Math.max(0, ranked.length - BRIEFING_LIMIT),
     links: { overdue: tasksHref({ status: "te_laat" }), blocked: tasksHref({ status: "geblokkeerd" }), followUps: "/pipeline" },
   };
+}
+
+/**
+ * Items voor de kaart "Vandaag doen" zonder de klantopvolging die al als eigen actie in de briefing staat.
+ * Vergelijkt op de directe deal-link (`/pipeline#<deal-id>`), dus uniek per deal. Klanten buiten de eerste
+ * vijf briefing-acties en alle projectdeadlines blijven staan, in de oorspronkelijke volgorde.
+ */
+export function withoutBriefed(items: TodayItem[], briefing: DailyBriefing): TodayItem[] {
+  const shown = new Set(briefing.actions.filter((a) => a.kind === "klant").map((a) => a.href));
+  return items.filter((i) => i.kind === "deadline" || !shown.has(i.href));
 }
