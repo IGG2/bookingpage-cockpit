@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { beforeAll, expect, test } from "vitest";
 
 const TABLES = [
@@ -9,6 +9,9 @@ const TABLES = [
 ];
 let db: PGlite;
 
+/** Migraties in de volgorde waarin Supabase ze toepast: op bestandsnaam (versie). */
+const migrationFiles = () => readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
+
 beforeAll(async () => {
   db = new PGlite();
   // Minimale Supabase-stub: auth-schema, auth.uid() en de rol authenticated.
@@ -17,9 +20,9 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     create role authenticated;
+    create role anon;
   `);
-  await db.exec(readFileSync("supabase/migrations/0001_init.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/0002_tasks.sql", "utf8"));
+  for (const f of migrationFiles()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
 });
 
 test("alle tabellen bestaan met RLS aan", async () => {
@@ -89,4 +92,34 @@ test("opdrachten blijven binnen de workspace en overleven het verwijderen van ee
   await db.exec(`delete from projects where id = '${project}'`);
   const retained = await db.query("select workspace_id, project_id, status from tasks where title = 'Eigentest'");
   expect(retained.rows).toEqual([{ workspace_id: own, project_id: null, status: "afgerond" }]);
+});
+
+test("anon mag de hulpfuncties niet aanroepen", async () => {
+  await db.exec(`set role anon`);
+  try {
+    await expect(db.query(`select ensure_workspace()`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select is_member('10000000-0000-0000-0000-000000000001')`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec(`reset role`);
+  }
+});
+
+test("ingelogde gebruiker mag ensure_workspace wel aanroepen", async () => {
+  const c = "00000000-0000-0000-0000-00000000000c";
+  await db.exec(`insert into auth.users values ('${c}'); set role authenticated; select set_config('request.jwt.claim.sub', '${c}', false);`);
+  const r = await db.query<{ ensure_workspace: string }>(`select ensure_workspace()`);
+  await db.exec(`reset role`);
+  expect(r.rows[0].ensure_workspace).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test("migratieversies zijn uniek en volgen de live historie", () => {
+  const files = migrationFiles();
+  const versions = files.map((f) => f.split("_")[0]);
+  expect(new Set(versions).size).toBe(versions.length);
+  // Zoals geregistreerd op live Supabase (list_migrations).
+  expect(files).toEqual([
+    "20261211173019_init.sql",
+    "20261211173029_tasks.sql",
+    "20261211174705_rpc_grants.sql",
+  ]);
 });

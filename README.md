@@ -16,9 +16,11 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
 
 ## Live zetten
 
-1. **Supabase**: maak een (gratis) project op supabase.com. Open de SQL-editor en voer
-   `supabase/migrations/0001_init.sql` en daarna `supabase/migrations/0002_tasks.sql` uit.
-   Gebruik je al een Cockpit-database, voer dan alleen de nieuwe migratie uit. Met de CLI kan dit via `supabase db push`.
+1. **Supabase**: maak een (gratis) project op supabase.com en voer de migraties uit
+   `supabase/migrations/` uit **op volgorde van bestandsnaam**:
+   `20261211173019_init.sql` → `20261211173029_tasks.sql` → `20261211174705_rpc_grants.sql`.
+   Met de CLI: `supabase db push`. De versienummers zijn gelijk aan de historie van de live
+   database, dus de CLI slaat migraties over die daar al zijn uitgevoerd.
 2. **Auth**: Supabase → Authentication → URL Configuration: zet *Site URL* op je
    Vercel-domein en voeg `https://<jouw-domein>/auth/callback` toe aan *Redirect URLs*.
 3. **Vercel**: importeer deze repo, zet de variabelen uit `.env.example`
