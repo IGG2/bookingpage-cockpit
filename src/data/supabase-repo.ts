@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ImportedTask, NewRow, Repo, Table, Tables } from "./repo";
+import type { ImportedProspect, ImportedTask, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
@@ -11,21 +11,19 @@ export class SupabaseRepo implements Repo {
     return r.data as T;
   }
 
+  /** Gepagineerd (PostgREST geeft max. 1000 rijen per verzoek), zodat grote lijsten nooit worden afgekapt. */
   async list<T extends Table>(t: T) {
-    if (t === "tasks") {
-      const tasks: Tables["tasks"][] = [];
-      const pageSize = 500;
-      let lastId: string | undefined;
-      while (true) {
-        let query = this.sb.from("tasks").select("*").eq("workspace_id", this.ws).order("id").limit(pageSize);
-        if (lastId) query = query.gt("id", lastId);
-        const page = this.check(await query) as Tables["tasks"][];
-        tasks.push(...page);
-        if (page.length < pageSize) return tasks as Tables[T][];
-        lastId = page[page.length - 1].id;
-      }
+    const rows: Tables[T][] = [];
+    const pageSize = 500;
+    let lastId: string | undefined;
+    while (true) {
+      let query = this.sb.from(t).select("*").eq("workspace_id", this.ws).order("id").limit(pageSize);
+      if (lastId) query = query.gt("id", lastId);
+      const page = this.check(await query) as Tables[T][];
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      lastId = (page[page.length - 1] as { id: string }).id;
     }
-    const rows = this.check(await this.sb.from(t).select("*").eq("workspace_id", this.ws)) as Tables[T][];
     // numeric komt als string terug uit PostgREST
     return t === "fx_rates" ? (rows.map((r) => ({ ...r, usd_to_srd: Number((r as Tables["fx_rates"]).usd_to_srd) })) as Tables[T][]) : rows;
   }
@@ -45,6 +43,10 @@ export class SupabaseRepo implements Repo {
     const inserted = this.check(await this.sb.from("tasks")
       .upsert(rows, { onConflict: "workspace_id,import_key", ignoreDuplicates: true }).select("id"));
     return inserted.length;
+  }
+  /** Eén RPC = één transactie; RLS en lidmaatschap worden in de database gecontroleerd. */
+  async importProspects(rows: ImportedProspect[]) {
+    return this.check(await this.sb.rpc("import_prospects", { p_workspace: this.ws, p_rows: rows })) as ProspectImportResult;
   }
   async listRoutine() {
     return this.check(await this.sb.from("routine_checks").select("date, done").eq("workspace_id", this.ws)) as { date: string; done: boolean }[];

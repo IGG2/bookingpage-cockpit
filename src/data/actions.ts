@@ -5,15 +5,50 @@ import { localDay } from "@/lib/today";
 import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
 import { DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
+import { readProspectFile } from "./prospect-file";
 import * as svc from "./service";
 import { z } from "zod";
 
 const done = () => revalidatePath("/", "layout");
 
 export async function quickAddLeadAction(input: QuickAddLead) {
-  const r = await svc.quickAddLead(await getRepo(), input);
+  const repo = await getRepo();
+  const same = await svc.findContactByPhone(repo, input.phone);
+  if (same) return { duplicate: same.name };
+  const r = await svc.quickAddLead(repo, input);
   done();
   return r;
+}
+
+/** Voorvertoning van een Excel-prospectlijst: niets wordt opgeslagen. */
+export async function previewProspectsAction(fd: FormData) {
+  const file = fd.get("file");
+  if (!(file instanceof Blob)) return { error: "Kies een Excel-bestand (.xlsx)." };
+  const parsed = await readProspectFile(file);
+  if ("error" in parsed) return { error: parsed.error };
+  const p = await svc.previewProspects(await getRepo(), parsed);
+  const brief = (r: (typeof p.new)[number]) => ({ row: r.row, source_id: r.source_id, name: r.name, stage: r.stage, priority: r.priority });
+  return {
+    sheet: parsed.sheet,
+    new: p.new.map(brief),
+    existing: p.existing.map((r) => ({ ...brief(r), contact_name: r.contact_name, match: r.match })),
+    invalid: p.invalid,
+  };
+}
+
+/** Importeert het bestand opnieuw ingelezen op de server (de voorvertoning wordt niet vertrouwd). */
+export async function importProspectsAction(fd: FormData) {
+  const file = fd.get("file");
+  if (!(file instanceof Blob)) return { error: "Kies een Excel-bestand (.xlsx)." };
+  const parsed = await readProspectFile(file);
+  if ("error" in parsed) return { error: parsed.error };
+  try {
+    const r = await svc.importProspects(await getRepo(), parsed);
+    done();
+    return r;
+  } catch {
+    return { error: "Importeren is mislukt; er is niets opgeslagen. Probeer het opnieuw." };
+  }
 }
 /** inDays: volgende actie over N dagen (Surinaamse kalenderdag). */
 export async function logTouchpointAction(input: TouchpointIn & { inDays?: number }) {

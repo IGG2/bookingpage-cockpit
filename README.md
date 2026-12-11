@@ -18,7 +18,8 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
 
 1. **Supabase**: maak een (gratis) project op supabase.com en voer de migraties uit
    `supabase/migrations/` uit **op volgorde van bestandsnaam**:
-   `20261211173019_init.sql` → `20261211173029_tasks.sql` → `20261211174705_rpc_grants.sql`.
+   `20261211173019_init.sql` → `20261211173029_tasks.sql` → `20261211174705_rpc_grants.sql`
+   → `20261212090000_prospect_import.sql`.
    Met de CLI: `supabase db push`. De versienummers zijn gelijk aan de historie van de live
    database, dus de CLI slaat migraties over die daar al zijn uitgevoerd.
 2. **Auth**: Supabase → Authentication → URL Configuration: zet *Site URL* op je
@@ -29,6 +30,26 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
    - `GITHUB_TOKEN`: fine-grained token met *read-only* toegang tot je klant-repo's (Contents + Issues + Metadata).
    - `VERCEL_TOKEN`: Vercel → Account Settings → Tokens. Bij een team ook `VERCEL_TEAM_ID`.
 5. Log in met je e-mail (magic link). Bij de eerste login wordt je workspace aangemaakt.
+
+## Prospects en pipeline
+
+Cockpit is de centrale bron voor prospects. Via **Pipeline → Prospects importeren (Excel)** lees je een
+`.xlsx` in (max. 1 MB, max. 1000 rijen). Cockpit gebruikt het tabblad **Prospects** (kolommen o.a. `ID`,
+`Status`, `Prospect`, `WhatsApp`, `Prioriteit`, `Volgende actie`, `Opvolgen op`, `Aanhaakpunt / pitch-hoek`)
+en negeert andere tabbladen. Eerst zie je een voorvertoning met **nieuw**, **bestaand** en **ongeldig**
+(met rijnummer en reden); pas na bevestigen wordt geïmporteerd, in één keer of helemaal niet.
+
+- Status → fase: *Benaderd* → Benaderd, *Nog te benaderen* → Nieuw, *Afgewezen* → Verloren.
+- Ontdubbelen op genormaliseerd WhatsApp-nummer (`+597…`), daarna op het ID. Een herimport voegt alleen
+  nieuwe prospects toe; bestaande fase, volgende actie en datum blijven zoals in Cockpit, alleen lege
+  bronvelden worden aangevuld. Ook **Lead toevoegen** herkent een bekend nummer.
+- **Vandaag toegevoegd** en **Vandaag gewonnen** (kalender van Paramaribo) staan bovenaan de pipeline en op Vandaag.
+- **WhatsApp-bericht klaarzetten** op een kaart zet een bewerkbaar bericht klaar en opent WhatsApp. Je drukt
+  daar zelf op Verzenden; Cockpit legt niets automatisch vast. Leg het daarna vast met
+  **Verstuurd? Contactmoment vastleggen** (de gewone outreach-log).
+
+Fictieve testbestanden: `tests/fixtures/prospects-fictief*.xlsx` (opnieuw maken met
+`python3 tests/fixtures/make_prospect_fixtures.py`).
 
 ## Opdrachten
 

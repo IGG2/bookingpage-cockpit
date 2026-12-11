@@ -3,7 +3,9 @@ import { useState, useTransition } from "react";
 import { logTouchpointAction } from "@/data/actions";
 import { CHANNEL_LABELS, CHANNELS, type Channel } from "@/lib/types";
 
-export function LogTouchpoint({ contacts }: { contacts: { id: string; name: string }[] }) {
+export function LogTouchpoint({ contacts, label = "Contactmoment loggen", defaultChannel, small }: {
+  contacts: { id: string; name: string }[]; label?: string; defaultChannel?: Channel; small?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
 
@@ -21,7 +23,7 @@ export function LogTouchpoint({ contacts }: { contacts: { id: string; name: stri
   if (!contacts.length) return null;
   return (
     <>
-      <button className="btn-primary" onClick={() => setOpen(true)}>Contactmoment loggen</button>
+      <button type="button" className={small ? "btn-ghost w-full" : "btn-primary"} onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
           <form action={submit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3">
@@ -31,7 +33,7 @@ export function LogTouchpoint({ contacts }: { contacts: { id: string; name: stri
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-sm">Kanaal
-                <select name="channel" className="input mt-1">{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}</select>
+                <select name="channel" defaultValue={defaultChannel} className="input mt-1">{CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}</select>
               </label>
               <label className="block text-sm">Richting
                 <select name="direction" className="input mt-1"><option value="uit">Ik stuurde</option><option value="in">Klant stuurde</option></select>

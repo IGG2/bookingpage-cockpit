@@ -13,7 +13,8 @@ export function QuickAddLead({ label = "Lead toevoegen" }: { label?: string }) {
     setError("");
     start(async () => {
       try {
-        await quickAddLeadAction({ name: String(fd.get("name") ?? ""), phone: String(fd.get("phone") ?? ""), channel: fd.get("channel") as Channel });
+        const r = await quickAddLeadAction({ name: String(fd.get("name") ?? ""), phone: String(fd.get("phone") ?? ""), channel: fd.get("channel") as Channel });
+        if ("duplicate" in r) return setError(`Dit nummer hoort al bij ${r.duplicate}. Zoek die kaart in de pipeline.`);
         setOpen(false);
       } catch {
         setError("Opslaan lukte niet. Is de naam ingevuld?");

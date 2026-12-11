@@ -1,9 +1,10 @@
 import type { RoutineCheck } from "@/lib/types";
-import type { ImportedTask, NewRow, Repo, Table, Tables } from "./repo";
+import { normalizePhone } from "@/lib/phone";
+import type { ImportedProspect, ImportedTask, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
-  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null },
-  deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null },
+  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null },
+  deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null },
   touchpoints: { note: null, replied: false },
   projects: { deal_id: null, type: null, stage: "intake", deadline: null, github_repo: null, vercel_project: null, live_url: null },
   payments: { project_id: null },
@@ -28,6 +29,8 @@ export class MemoryRepo implements Repo {
     const stamp = STAMP[t];
     const now = new Date().toISOString();
     const full = { ...DEFAULTS[t], ...(stamp ? { [stamp]: now } : {}), ...(t === "tasks" ? { updated_at: now } : {}), ...row, id: crypto.randomUUID() } as Tables[T];
+    if (t === "contacts") this.contactRules(full as Tables["contacts"]);
+    if (t === "deals") this.wonRule(full as Tables["deals"], null);
     (this.store[t] as Tables[T][]).push(full);
     return structuredClone(full);
   }
@@ -35,7 +38,17 @@ export class MemoryRepo implements Repo {
   async update<T extends Table>(t: T, id: string, patch: Partial<Tables[T]>) {
     const row = (this.store[t] as Tables[T][]).find((r) => (r as { id: string }).id === id);
     if (!row) throw new Error(`Niet gevonden: ${t}/${id}`);
-    Object.assign(row, patch);
+    const before = t === "deals" ? (row as Tables["deals"]).stage : null;
+    if (t === "contacts") {
+      // Zoals de databasetrigger: phone_e164 volgt alleen een gewijzigd nummer en is niet zelf te zetten.
+      const c = row as Tables["contacts"];
+      const p = { ...(patch as Partial<Tables["contacts"]>) };
+      const phoneChanged = "phone" in p && p.phone !== c.phone;
+      p.phone_e164 = phoneChanged ? normalizePhone(p.phone) : c.phone_e164;
+      this.contactRules({ ...c, ...p }, false);
+      Object.assign(row, p);
+    } else Object.assign(row, patch);
+    if (t === "deals") this.wonRule(row as Tables["deals"], before);
     if (t === "tasks") (row as Tables["tasks"]).updated_at = new Date().toISOString();
   }
 
@@ -62,6 +75,68 @@ export class MemoryRepo implements Repo {
     }
     this.store.tasks.push(...inserts);
     return inserts.length;
+  }
+
+  /** Zelfde regels als de database: phone_e164 afgeleid van phone, nummer en bron-ID uniek. */
+  private contactRules(c: Tables["contacts"], derive = true) {
+    if (derive) c.phone_e164 = normalizePhone(c.phone);
+    for (const o of this.store.contacts) {
+      if (o.id === c.id) continue;
+      if (c.phone_e164 && o.phone_e164 === c.phone_e164) throw new Error("duplicate key value violates unique constraint contacts_workspace_phone_key");
+      if (c.source_id && o.source_id?.toUpperCase() === c.source_id.toUpperCase()) throw new Error("duplicate key value violates unique constraint contacts_workspace_source_id_key");
+    }
+  }
+
+  /** Zelfde regel als de databasetrigger: won_at bij overgang naar gewonnen, weg bij teruggaan. */
+  private wonRule(d: Tables["deals"], before: string | null) {
+    if (d.stage !== "gewonnen") d.won_at = null;
+    else if (before === null) d.won_at ??= new Date().toISOString(); // nieuw record: meegegeven moment blijft
+    else if (before !== "gewonnen" || !d.won_at) d.won_at = new Date().toISOString();
+  }
+
+  async importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult> {
+    // Eerst alles plannen, dan pas muteren: atomair (alles of niets), net als de RPC.
+    const contacts = this.store.contacts;
+    const now = new Date().toISOString();
+    const byPhone = new Map(contacts.filter((c) => c.phone_e164).map((c) => [c.phone_e164!, c]));
+    const byId = new Map(contacts.filter((c) => c.source_id).map((c) => [c.source_id!.toUpperCase(), c]));
+    const newContacts: Tables["contacts"][] = [];
+    const newDeals: Tables["deals"][] = [];
+    const fills: [Tables["contacts"], Partial<Tables["contacts"]>][] = [];
+    let existing = 0;
+    for (const r of rows) {
+      const e164 = normalizePhone(r.phone);
+      if (!e164 || e164 !== r.phone_e164) throw new Error(`Ongeldig nummer in importrij ${r.source_id ?? r.name}`);
+      if (!r.name.trim()) throw new Error("Ongeldige importrij: naam ontbreekt");
+      const sid = r.source_id?.trim() || null;
+      const hit = byPhone.get(e164) ?? (sid ? byId.get(sid.toUpperCase()) : undefined);
+      if (hit) {
+        existing++;
+        const fill: Partial<Tables["contacts"]> = {};
+        for (const k of ["industry", "location", "priority", "pitch", "source_status", "source_phase", "source_note"] as const) {
+          if (hit[k] == null && r[k] != null) (fill as Record<string, unknown>)[k] = r[k];
+        }
+        if (hit.source_id == null && sid && !byId.has(sid.toUpperCase())) { fill.source_id = sid; byId.set(sid.toUpperCase(), hit); }
+        fills.push([hit, fill]);
+        continue;
+      }
+      const c: Tables["contacts"] = {
+        ...(DEFAULTS.contacts as Tables["contacts"]), id: crypto.randomUUID(), created_at: now, name: r.name.trim(), phone: r.phone, phone_e164: e164,
+        source_channel: "whatsapp", source_id: sid, industry: r.industry, location: r.location, priority: r.priority, pitch: r.pitch,
+        source_status: r.source_status, source_phase: r.source_phase, source_note: r.source_note,
+      };
+      byPhone.set(e164, c);
+      if (sid) byId.set(sid.toUpperCase(), c);
+      newContacts.push(c);
+      newDeals.push({
+        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: now, contact_id: c.id, stage: r.stage,
+        service: r.service, next_action: r.next_action, next_action_date: r.next_action_date,
+      });
+    }
+    for (const [c, fill] of fills) Object.assign(c, fill);
+    this.store.contacts.push(...newContacts);
+    this.store.deals.push(...newDeals);
+    return { inserted: newContacts.length, existing };
   }
 
   async listRoutine() { return structuredClone(this.store.routine); }
