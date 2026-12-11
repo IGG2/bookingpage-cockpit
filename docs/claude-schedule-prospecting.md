@@ -6,12 +6,15 @@ Contact leggen doet Imardio zelf vanuit de Pipeline-kaart.
 
 ## Inrichting (door de beheerder)
 
+Gebruik een **aparte Claude-omgeving** alleen voor deze taak, zodat de sleutel en het netwerk niet met ander werk worden gedeeld.
+
 | Instelling | Waarde |
 |---|---|
 | Schema | dagelijks 08:00 America/Paramaribo (cron `CRON_TZ=America/Paramaribo 0 8 * * *`; een paar minuten eerder mag, om de drukte op het hele uur te ontlopen) |
 | Nieuwe sessie per run | ja |
-| Geheime variabele | `COCKPIT_PROSPECT_INTAKE_TOKEN` = de sleutel uit Koppelingen |
-| Netwerk | `bookingpage-cockpit.vercel.app` toestaan, plus wat nodig is om openbare bronnen te lezen (web search/fetch) |
+| Sleutel (**aanbevolen**) | **Network Secret** op host `bookingpage-cockpit.vercel.app`, header `Authorization`, prefix `Bearer`, waarde = de sleutel uit Koppelingen. De proxy voegt de header zelf toe aan verzoeken naar alleen die host. De instructie bevat dan geen sleutel en geen variabele, en de sessie kan de sleutel niet lezen. |
+| Sleutel (alternatief) | geheime omgevingsvariabele `COCKPIT_PROSPECT_INTAKE_TOKEN`; zie de variant onderaan |
+| Netwerk | `bookingpage-cockpit.vercel.app` (met de Network Secret is die host al toegestaan), plus wat nodig is om openbare bronnen te lezen (web search/fetch) |
 | Connectors | geen nodig |
 
 ## Instructie (prompt) voor de taak
@@ -49,8 +52,32 @@ Aanleveren (één keer, alle prospects in één batch van 1–10):
 - Bouw de JSON volgens het contract in docs/prospect-intake.md: company, location (wijk/district), service_fit,
   fit_reason (concreet wat je zag, 10–500 tekens, Nederlands), source_url (de primaire bron, absolute https-URL),
   source_checked_on (vandaag, YYYY-MM-DD, Paramaribo), contact (alleen openbare zakelijke gegevens).
-- Schrijf de JSON naar een tijdelijk bestand en verstuur het met precies dit commando:
+- De body is altijd de JSON-envelope {"prospects": [ ...1 tot 10 items... ]}, nooit een kale lijst.
+- Schrijf de JSON naar prospects.json en verstuur hem met precies dit commando. Zet zelf GEEN Authorization-header:
+  de omgeving voegt de toegang automatisch toe aan verzoeken naar deze ene URL.
 
+  curl -sS --proto '=https' --max-redirs 0 --max-time 30 \
+    -o response.json -w '%{http_code}\n' \
+    -H 'Content-Type: application/json' \
+    --data-binary @prospects.json \
+    https://bookingpage-cockpit.vercel.app/api/prospect-intake
+
+- Gebruik geen -v/--trace, geen set -x, en druk geen request-headers af.
+- Stuur nooit een tweede keer dezelfde batch als het antwoord 200 was. Bij 500 of een netwerkfout mag je één keer
+  opnieuw proberen (dubbelen worden door Cockpit herkend). Bij 401 stop je en meld je "toegang ongeldig of
+  ingetrokken". Bij 422 corrigeer je alleen de genoemde items, of laat je ze weg, en probeer je één keer opnieuw.
+
+Eindverslag (kort, zonder headers, zonder HTTP-trace en zonder contactgegevens):
+- de HTTP-status en de tellingen uit response.json: ontvangen, nieuw, dubbel, limiet, resterend_vandaag;
+- per aangeleverd bedrijf alleen de bedrijfsnaam, de gekozen dienst en de bron-URL;
+- hoeveel kandidaten je hebt overgeslagen en de belangrijkste reden.
+```
+
+## Variant met omgevingsvariabele (alleen als een Network Secret niet kan)
+
+Vervang in de instructie het verzendblok door het onderstaande. De variabele komt dan uitsluitend in de Authorization-header naar de vaste URL:
+
+```text
   curl -sS --proto '=https' --max-redirs 0 --max-time 30 \
     -o response.json -w '%{http_code}\n' \
     -H "Authorization: Bearer ${COCKPIT_PROSPECT_INTAKE_TOKEN}" \
@@ -58,16 +85,8 @@ Aanleveren (één keer, alle prospects in één batch van 1–10):
     --data-binary @prospects.json \
     https://bookingpage-cockpit.vercel.app/api/prospect-intake
 
-- Gebruik COCKPIT_PROSPECT_INTAKE_TOKEN uitsluitend in die Authorization-header naar die vaste URL. Druk hem nooit
-  af, log hem niet, zet hem niet in een bestand, gebruik geen -v/--trace en geen set -x.
-- Stuur nooit een tweede keer dezelfde batch als het antwoord 200 was. Bij 500 of een netwerkfout mag je één keer
-  opnieuw proberen (dubbelen worden door Cockpit herkend). Bij 401 stop je en meld je "sleutel ongeldig of
-  ingetrokken". Bij 422 corrigeer je alleen de genoemde items, of laat je ze weg, en probeer je één keer opnieuw.
-
-Eindverslag (kort, zonder sleutel, zonder HTTP-trace en zonder contactgegevens):
-- de HTTP-status en de tellingen uit response.json: ontvangen, nieuw, dubbel, limiet, resterend_vandaag;
-- per aangeleverd bedrijf alleen de bedrijfsnaam, de gekozen dienst en de bron-URL;
-- hoeveel kandidaten je hebt overgeslagen en de belangrijkste reden.
+- Gebruik COCKPIT_PROSPECT_INTAKE_TOKEN uitsluitend in die Authorization-header naar die vaste URL. Druk hem nooit af,
+  log hem niet, zet hem niet in een bestand.
 ```
 
 ## Droogtest (zonder productie)

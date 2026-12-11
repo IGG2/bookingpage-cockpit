@@ -53,8 +53,8 @@ export class SupabaseRepo implements Repo {
       .eq("workspace_id", this.ws).order("created_at", { ascending: false })) as IntakeKeyInfo[];
   }
   async createIntakeKey(key: { hash: string; prefix: string; label: string }) {
-    this.check(await this.sb.from("intake_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", this.ws).is("revoked_at", null));
-    this.check(await this.sb.from("intake_keys").insert({ workspace_id: this.ws, key_hash: key.hash, key_prefix: key.prefix, label: key.label }));
+    // Eén transactie in de database: vorige intrekken + nieuwe hash invoegen (mislukt het, dan blijft de oude actief).
+    this.check(await this.sb.rpc("rotate_intake_key", { p_workspace: this.ws, p_prefix: key.prefix, p_hash: key.hash, p_label: key.label }));
   }
   async revokeIntakeKey(id: string) {
     this.check(await this.sb.from("intake_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", this.ws).eq("id", id).is("revoked_at", null));

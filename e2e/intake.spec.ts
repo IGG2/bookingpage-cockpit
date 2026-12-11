@@ -12,12 +12,13 @@ const item = (n: number, contact: Record<string, unknown> = { phone: `+597 555-0
 const post = (request: APIRequestContext, token: string | null, data: unknown, headers: Record<string, string> = {}) =>
   request.post(URL, { data, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers } });
 
-async function createKey(page: Page) {
+async function createKey(page: Page, previous?: string) {
   await page.goto("/koppelingen");
   const box = page.getByTestId("intake-sleutel");
   await box.getByRole("button", { name: /Sleutel aanmaken|Nieuwe sleutel/ }).click();
   const input = box.getByLabel("Nieuwe intakesleutel");
   await expect(input).toHaveValue(/^bpi_/);
+  if (previous) await expect(input).not.toHaveValue(previous);
   return input.inputValue();
 }
 
@@ -52,6 +53,12 @@ test("intake: validatie (415/400/422) zonder waarden terug te geven", async ({ p
   const old = await post(request, token, { prospects: [{ ...item(3), source_checked_on: "2020-01-01" }] });
   expect(old.status()).toBe(422);
   expect((await post(request, token, { prospects: [item(4)], workspace_id: "00000000-0000-0000-0000-000000000000" })).status()).toBe(422);
+  expect((await post(request, token, [item(4)])).status()).toBe(422); // kale lijst i.p.v. {prospects:[…]}
+  const unknown = await post(request, token, { prospects: [{ ...item(5), geheim_veld_x: 1, contact: { email: "a@voorbeeld.example", nog_een_veld_y: 2 } }] });
+  expect(unknown.status()).toBe(422);
+  const text = await unknown.text();
+  expect(text).not.toContain("geheim_veld_x");
+  expect(text).not.toContain("nog_een_veld_y");
   // Hele batch geweigerd: niets toegevoegd
   await page.goto("/pipeline");
   await expect(page.locator("article")).toHaveCount(0);
@@ -124,4 +131,15 @@ test("contactaanpak: bron zichtbaar, e-mail zonder WhatsApp, kanaalkeuze bewaard
   // Niets is als contactmoment vastgelegd
   await page.goto("/outreach");
   await expect(page.getByTestId("touchpoints")).toContainText("Nog niets gelogd.");
+});
+
+test("sleutelrotatie in Koppelingen: oude sleutel direct 401, nieuwe werkt; Network Secret aanbevolen", async ({ page, request }) => {
+  await reset(request, "empty");
+  const first = await createKey(page);
+  await expect(page.getByTestId("intake-aanbevolen")).toContainText("Network Secret");
+  await expect(page.getByTestId("intake-aanbevolen")).toContainText("bookingpage-cockpit.vercel.app");
+  const second = await createKey(page, first);
+  expect(second).not.toBe(first);
+  expect((await post(request, first, { prospects: [item(1)] })).status()).toBe(401);
+  expect(await (await post(request, second, { prospects: [item(1)] })).json()).toMatchObject({ nieuw: 1 });
 });

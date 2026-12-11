@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { MemoryRepo } from "@/data/memory-repo";
 import { hashIntakeToken, newIntakeToken } from "@/data/intake";
 import { getDashboardData } from "@/data/service";
-import { INTAKE_TOKEN_RE, IntakeRequest, intakeIssues, type IntakeItemIn } from "@/lib/intake";
+import { canonicalWebsite, INTAKE_TOKEN_RE, IntakeRequest, intakeIssues, WEBSITE_CASES, websiteKey, type IntakeItemIn } from "@/lib/intake";
 
 // Uitsluitend fictieve gegevens: 555-nummers en .example-domeinen.
 const now = new Date("2026-12-11T15:00:00Z"); // 11:00 in Paramaribo
@@ -81,4 +81,38 @@ test("pipeline-data levert contactkanalen, bron en gekozen aanpak voor de kaart"
   repo.intakeByHash(hash, [item(1, { email: "info@salon1.example", instagram: "@Test.Salon" })], now);
   const [d] = (await getDashboardData(repo)).deals;
   expect(d).toMatchObject({ contact_email: "info@salon1.example", contact_instagram: "test.salon", contact_phone_e164: null, contact_source_url: "https://voorbeeld.example/bedrijf/1", contact_origin: "intake", outreach_channel: null });
+});
+
+test("validatiefouten kaatsen geen onbekende veldnamen of waarden terug", () => {
+  const evil = "x<script>geheim_veld";
+  const r = IntakeRequest.safeParse({ [evil]: 1, prospects: [{ ...item(1), [evil]: 2, contact: { phone: "+597 555-0101", [evil]: 3 } }] });
+  expect(r.success).toBe(false);
+  const out = JSON.stringify(intakeIssues(r.error!));
+  expect(out).not.toContain("geheim_veld");
+  expect(out).not.toContain("script");
+  expect(intakeIssues(r.error!).every((i) => i.reden === "Onbekend veld niet toegestaan")).toBe(true);
+});
+
+test("website: opslag met kleine schema/host, ontdubbelen op host + exact pad", () => {
+  for (const [raw, canonical, key] of WEBSITE_CASES) {
+    expect(canonicalWebsite(raw), raw).toBe(canonical);
+    expect(websiteKey(raw), raw).toBe(key);
+  }
+});
+
+test("intake website: profielen op één domein blijven apart, zelfde site is dubbel", () => {
+  expect(repo.intakeByHash(hash, [item(1, { website: "https://social.example/salon.een" }), item(2, { website: "https://social.example/salon.twee" })], now)).toMatchObject({ nieuw: 2 });
+  expect(repo.intakeByHash(hash, [item(3, { website: "HTTPS://WWW.Social.Example/salon.een/?utm=x" })], now)).toMatchObject({ dubbel: 1 });
+  expect(repo.store.contacts.map((c) => c.website)).toEqual(["https://social.example/salon.een", "https://social.example/salon.twee"]);
+});
+
+test("rotatie in demo: ongeldige nieuwe sleutel faalt en laat de werkende sleutel actief", async () => {
+  await expect(repo.createIntakeKey({ hash: "geen-hash", prefix: "bpi_XXXXXX", label: "x" })).rejects.toThrow();
+  await expect(repo.createIntakeKey({ hash, prefix: "bpi_XXXXXX", label: "x" })).rejects.toThrow();
+  expect((await repo.listIntakeKeys()).filter((k) => !k.revoked_at)).toHaveLength(1);
+  expect(repo.intakeByHash(hash, [item(1)], now)).toMatchObject({ nieuw: 1 });
+  const next = newIntakeToken();
+  await repo.createIntakeKey({ hash: next.hash, prefix: next.prefix, label: "Nieuw" });
+  expect(repo.intakeByHash(hash, [item(2)], now)).toBe("unauthorized");
+  expect(repo.intakeByHash(next.hash, [item(2)], now)).toMatchObject({ nieuw: 1 });
 });

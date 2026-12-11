@@ -1,5 +1,5 @@
 import type { RoutineCheck } from "@/lib/types";
-import { hostOf, igHandle, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
+import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
 import { localDay } from "@/lib/today";
 import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
@@ -146,7 +146,11 @@ export class MemoryRepo implements Repo {
     return this.store.intake_keys.map(({ key_hash, ...k }) => { void key_hash; return { ...k }; }).sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
+  /** Atomair zoals rotate_intake_key: eerst alles controleren, dan pas de vorige intrekken en de nieuwe toevoegen. */
   async createIntakeKey(key: { hash: string; prefix: string; label: string }) {
+    if (!/^[0-9a-f]{64}$/.test(key.hash) || !/^bpi_[A-Za-z0-9_-]{6}$/.test(key.prefix) || this.store.intake_keys.some((k) => k.key_hash === key.hash)) {
+      throw new Error("Ongeldige sleutel; de huidige sleutel blijft actief");
+    }
     const now = new Date().toISOString();
     for (const k of this.store.intake_keys) if (!k.revoked_at) k.revoked_at = now;
     this.store.intake_keys.push({ id: crypto.randomUUID(), label: key.label, key_prefix: key.prefix, key_hash: key.hash, created_at: now, revoked_at: null, last_used_at: null });
@@ -172,11 +176,11 @@ export class MemoryRepo implements Repo {
       const e164 = normalizePhone(it.contact.phone);
       const email = it.contact.email?.trim().toLowerCase() ?? null;
       const ig = igHandle(it.contact.instagram);
-      const host = hostOf(it.contact.website);
+      const site = websiteKey(it.contact.website?.trim());
       const name = it.company.trim().toLowerCase();
       const dup = this.store.contacts.some((x) =>
         (e164 && x.phone_e164 === e164) || (email && x.email?.trim().toLowerCase() === email) || (ig && igHandle(x.instagram) === ig)
-        || (host && hostOf(x.website) === host) || x.name.trim().toLowerCase() === name);
+        || (site && websiteKey(x.website) === site) || x.name.trim().toLowerCase() === name);
       if (dup) { dubbel++; continue; }
       if (used + nieuw >= INTAKE_DAILY_LIMIT) { limiet++; continue; }
       const phone = it.contact.phone?.trim() || null;
@@ -184,7 +188,7 @@ export class MemoryRepo implements Repo {
       const ts = now.toISOString();
       const c: Tables["contacts"] = {
         ...(DEFAULTS.contacts as Tables["contacts"]), id: crypto.randomUUID(), created_at: ts, name: it.company.trim(), industry: it.industry?.trim() || null,
-        location: it.location.trim(), phone, phone_e164: e164, whatsapp_ok: wa, email, instagram: ig, website: it.contact.website?.trim() || null,
+        location: it.location.trim(), phone, phone_e164: e164, whatsapp_ok: wa, email, instagram: ig, website: canonicalWebsite(it.contact.website?.trim()),
         source_channel: wa ? "whatsapp" : email ? "mail" : phone ? "telefoon" : ig ? "instagram" : null,
         source_url: it.source_url.trim(), source_checked_on: it.source_checked_on, pitch: it.fit_reason.trim(), source_status: "Claude-intake", origin: "intake",
       };

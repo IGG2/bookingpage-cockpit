@@ -19,8 +19,16 @@ export function IntakeKeyAdmin({ keys }: { keys: IntakeKeyInfo[] }) {
       </div>
       <p className="text-muted">
         Eén sleutel voor deze werkruimte, alleen om nieuwe prospects onder <strong>Nieuw</strong> toe te voegen (max. 10 per dag).
-        De sleutel kan niets lezen. Zet hem in de geplande taak als <code>COCKPIT_PROSPECT_INTAKE_TOKEN</code>.
+        De sleutel kan niets lezen.
       </p>
+      <div className="rounded-xl bg-line/40 p-3 space-y-1" data-testid="intake-aanbevolen">
+        <p className="font-medium">Aanbevolen: als Network Secret in de aparte Claude-omgeving</p>
+        <p className="text-xs text-muted">
+          Host <code>bookingpage-cockpit.vercel.app</code>, header <code>Authorization</code>, prefix <code>Bearer</code>.
+          De proxy voegt de sleutel zelf toe aan verzoeken naar alleen die host; de instructie van de taak bevat dan geen sleutel en geen variabele.
+          Alternatief: omgevingsvariabele <code>COCKPIT_PROSPECT_INTAKE_TOKEN</code>, alleen gebruikt in de Authorization-header.
+        </p>
+      </div>
       {active && (
         <p data-testid="intake-actief">
           <code>{active.key_prefix}…</code> · aangemaakt {fmt(active.created_at)} · laatst gebruikt {fmt(active.last_used_at)}
@@ -30,7 +38,7 @@ export function IntakeKeyAdmin({ keys }: { keys: IntakeKeyInfo[] }) {
         <div className="rounded-xl border border-gold bg-gold/10 p-3 space-y-1" role="status">
           <p className="font-medium">Kopieer deze sleutel nu. Hij wordt niet opnieuw getoond.</p>
           <input readOnly value={fresh} aria-label="Nieuwe intakesleutel" className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-          <p className="text-xs text-muted">Deel hem niet in chat of e-mail; plak hem alleen in de omgevingsvariabele van de geplande taak.</p>
+          <p className="text-xs text-muted">Deel hem niet in chat of e-mail; plak hem alleen in de Network Secret (of omgevingsvariabele) van de geplande taak. Een nieuwe sleutel trekt de vorige in, in één stap; mislukt dat, dan blijft de huidige werken.</p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">

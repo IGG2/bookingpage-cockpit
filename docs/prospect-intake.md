@@ -9,9 +9,12 @@ De route kan **alleen toevoegen**. Hij geeft uitsluitend tellingen terug en lees
 |---|---|
 | Geen service-role, geen algemene rechten | De route gebruikt de publieke anon-key. Die mag alleen de functie `public.intake_prospects(p_token, p_items)` uitvoeren. Anon heeft geen enkel tabelrecht. |
 | Eén sleutel, één werkruimte | Tabel `intake_keys` bewaart per werkruimte hooguit één actieve sleutel, als **SHA-256-hash**. De functie leidt de werkruimte af uit de sleutel. Een `workspace_id` in het verzoek wordt geweigerd (strikt schema, 422). |
-| Intrekbaar | `revoked_at` zetten maakt de sleutel direct ongeldig. Een trigger verbiedt heractiveren. Een nieuwe sleutel aanmaken trekt de vorige in. |
+| Intrekbaar | `revoked_at` zetten maakt de sleutel direct ongeldig. Een trigger verbiedt heractiveren. |
+| Atomaire rotatie | `public.rotate_intake_key(p_workspace, p_prefix, p_hash, p_label)`: `SECURITY INVOKER`, `search_path = ''`, expliciete lidcontrole (`is_member`), hetzelfde werkruimteslot als intake/import, `EXECUTE` alleen voor `authenticated`. Vorige intrekken en nieuwe hash invoegen gebeurt in één transactie: mislukt de insert, dan blijft de werkende sleutel actief. |
+| Gelijktijdige intrekking | Na het werkruimteslot controleert de intake de sleutel opnieuw met een row-lock (`FOR UPDATE`). Een intrekking of rotatie die intussen is vastgelegd, eindigt als 401. Een intrekking die nog loopt, wacht tot de lopende intake klaar is. Getest op echte Postgres met `scripts/intake-concurrency-check.sh`. |
 | Geen leesroute | De route kent alleen POST (GET geeft 405). De functie geeft alleen `{dag, ontvangen, nieuw, dubbel, limiet, resterend_vandaag}` terug. |
-| Scherpe GRANTs | `intake_prospects`: `SECURITY DEFINER`, `search_path = ''`, alleen `EXECUTE` voor `anon` (ingetrokken voor `public` en `authenticated`). `intake_keys`: leden lezen alle kolommen **behalve** `key_hash`, maken sleutels aan en zetten alleen `revoked_at`. |
+| Scherpe GRANTs | `intake_prospects`: `SECURITY DEFINER`, `search_path = ''`, alleen `EXECUTE` voor `anon` (ingetrokken voor `public` en `authenticated`). `intake_keys`: leden lezen alle kolommen **behalve** `key_hash`, voegen alleen `workspace_id, label, key_prefix, key_hash` in en zetten alleen `revoked_at`. Hulpfuncties `website_key` en `website_canonical` zijn voor niemand direct uitvoerbaar. |
+| Strikt contract, ook in de RPC | De RPC weigert onbekende velden (item en `contact`), controleert JSON-types (tekst is een string, `whatsapp` een boolean, `contact` een object), telefoon ≤ 40 tekens en een geldige kalenderdatum. Foutdetails noemen alleen veldnamen uit het contract en vaste foutteksten; onbekende veldnamen en waarden worden nooit teruggekaatst. |
 | Importsemantiek | Hetzelfde telefoonnormalisatie (`normalize_phone`), dezelfde advisory-lock als de Excel-import (`import_prospects:<werkruimte>`) en één transactie per verzoek. Een dubbel wordt overgeslagen, nooit overschreven. Bestaande deals en taken blijven onaangeroerd. |
 | Daglimiet | Maximaal **10 nieuwe intake-prospects per kalenderdag in America/Paramaribo** per werkruimte. Gelijktijdige verzoeken worden door de lock na elkaar afgehandeld, dus de limiet geldt ook dan. Handmatige invoer en Excel-import tellen niet mee. |
 
@@ -26,7 +29,7 @@ Authorization: Bearer bpi_<43 tekens base64url>
 Content-Type: application/json
 ```
 
-Maximaal 32 000 bytes, 1–10 prospects per verzoek. Onbekende velden worden geweigerd.
+Maximaal 32 000 bytes. De body is altijd de JSON-envelope `{"prospects": [ … ]}` met 1–10 items; een kale lijst wordt geweigerd. Onbekende velden worden geweigerd, op elk niveau.
 
 ```json
 {
@@ -54,11 +57,13 @@ Maximaal 32 000 bytes, 1–10 prospects per verzoek. Onbekende velden worden gew
 | `fit_reason` | verplicht, 10–500: de waargenomen aanleiding. Wordt bewaard als aanhaakpunt op de prospect. |
 | `source_url` | verplicht, absolute `http(s)`-URL met domein, ≤ 2000. Openbare primaire bron. |
 | `source_checked_on` | verplicht, `YYYY-MM-DD`, niet in de toekomst en niet ouder dan 30 dagen (Paramaribo-datum). |
-| `contact` | minstens één van: `phone` (moet normaliseren), `email`, `instagram` (naam, geen link), `website` (http(s)). `whatsapp: true` alleen als de bron het nummer als WhatsApp toont. |
+| `contact` | object met minstens één van: `phone` (string ≤ 40, moet normaliseren), `email`, `instagram` (naam, geen link, hooguit één `@`), `website` (http(s), ≤ 300). `whatsapp` (boolean) alleen `true` als de bron het nummer als WhatsApp toont. Geen andere velden, geen `null`. |
 
 Fase (`nieuw`), volgende actie ("Kanaal en aanpak kiezen", vandaag) en werkruimte bepaalt Cockpit zelf.
 
-**Dubbel** betekent een bestaand contact in dezelfde werkruimte met hetzelfde genormaliseerde telefoonnummer, e-mailadres (hoofdletterongevoelig), Instagram-naam, websitedomein of dezelfde bedrijfsnaam (hoofdletterongevoelig). Dat geldt ook binnen één batch.
+**Dubbel** betekent een bestaand contact in dezelfde werkruimte met hetzelfde genormaliseerde telefoonnummer, e-mailadres (hoofdletterongevoelig), Instagram-naam, dezelfde **bedrijfssite** of dezelfde bedrijfsnaam (hoofdletterongevoelig). Dat geldt ook binnen één batch.
+
+Bedrijfssite = host in kleine letters zonder `www.` plus het **exacte pad**, zonder query, hash en afsluitende slash. `https://WWW.Salon.example/boeken/?ref=x` en `https://salon.example/boeken` zijn dus dezelfde site, maar `https://social.example/salon.een` en `https://social.example/salon.twee` zijn twee verschillende profielen. De website wordt bewaard met schema en host in kleine letters en het pad exact zoals aangeleverd. TS (`websiteKey`, `canonicalWebsite`) en SQL (`website_key`, `website_canonical`) zijn identiek (paritytest).
 
 ## Responses
 
@@ -79,8 +84,10 @@ Alle antwoorden hebben `Cache-Control: no-store` en geven nooit ingestuurde of b
 ## Sleutel aanmaken, roteren en intrekken (Cockpit-beheerder)
 
 1. Log in op Cockpit en open **Koppelingen → Prospect-intake (geplande Claude-taak)**.
-2. Klik **Sleutel aanmaken**. De volledige sleutel verschijnt **één keer**. Kopieer hem direct naar de geheime variabele `COCKPIT_PROSPECT_INTAKE_TOKEN` van de omgeving waarin de geplande taak draait. Cockpit bewaart alleen de hash en het voorvoegsel (`bpi_xxxxxx`).
-3. **Roteren:** klik **Nieuwe sleutel (vorige intrekken)** en vervang de variabele. De oude sleutel geeft meteen 401.
+2. Klik **Sleutel aanmaken**. De volledige sleutel verschijnt **één keer**. Cockpit bewaart alleen de hash en het voorvoegsel (`bpi_xxxxxx`). Zet hem direct in de omgeving van de geplande taak:
+   - **Aanbevolen: Network Secret** in een aparte Claude-omgeving, alleen voor deze taak: host `bookingpage-cockpit.vercel.app`, header `Authorization`, prefix `Bearer`, waarde = de sleutel. De netwerkproxy voegt de header zelf toe aan verzoeken naar alleen die host. De sleutel is in de sessie niet leesbaar, en de instructie van de taak bevat geen sleutel en geen variabele.
+   - Alternatief: omgevingsvariabele `COCKPIT_PROSPECT_INTAKE_TOKEN`, die de taak alleen in de Authorization-header naar de vaste URL gebruikt. Nadeel: commando's in de sessie kunnen hem lezen.
+3. **Roteren:** klik **Nieuwe sleutel (vorige intrekken)** en vervang de Network Secret. Dit gebeurt atomair: de oude sleutel geeft meteen 401, en als het aanmaken mislukt blijft de oude gewoon werken.
 4. **Intrekken:** klik **Sleutel intrekken**. Elke volgende aanroep krijgt 401. Ook "laatst gebruikt" is hier te zien.
 
 Noodgeval in SQL (Supabase SQL-editor):
@@ -93,5 +100,5 @@ update public.intake_keys set revoked_at = now() where revoked_at is null;
 
 1. Pas migratie `supabase/migrations/20261212120000_prospect_intake.sql` toe.
 2. Deploy main naar Vercel. Er zijn geen nieuwe env-variabelen nodig: de route gebruikt de bestaande `NEXT_PUBLIC_SUPABASE_URL` en `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Maak de sleutel aan zoals hierboven.
+3. Maak de sleutel aan zoals hierboven en zet hem als Network Secret (aanbevolen) in de aparte Claude-omgeving van de taak.
 4. Stel de geplande taak in volgens [claude-schedule-prospecting.md](claude-schedule-prospecting.md).

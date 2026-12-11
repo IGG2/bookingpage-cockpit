@@ -50,7 +50,21 @@ end;
 $$;
 create trigger intake_keys_guard before update on intake_keys for each row execute function public.intake_keys_guard();
 
--- 3. Intake-RPC. Security definer (anon heeft geen tabelrechten), werkruimte uit de sleutel,
+-- 3. Website-normalisatie, identiek aan websiteKey/canonicalWebsite in src/lib/intake.ts.
+--    Opslag: schema en host in kleine letters, pad/query exact. Ontdubbelen: host (zonder www.) + exact pad,
+--    zonder query, hash en afsluitende slash, zodat verschillende profielen op één domein apart blijven.
+create function public.website_canonical(p text) returns text
+language sql immutable set search_path = '' as $$
+  select case when m is null then null else lower(m[1]) || '://' || lower(m[2]) || m[3] end
+  from (select regexp_match(p, '^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]+)(.*)$') as m) s
+$$;
+create function public.website_key(p text) returns text
+language sql immutable set search_path = '' as $$
+  select case when m is null then null else regexp_replace(lower(m[1]), '^www\.', '') || regexp_replace(m[2], '/+$', '') end
+  from (select regexp_match(p, '^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]+)([^?#]*)') as m) s
+$$;
+
+-- 4. Intake-RPC. Security definer (anon heeft geen tabelrechten), werkruimte uit de sleutel,
 --    zelfde slot als import_prospects, max. 10 nieuwe per kalenderdag in Paramaribo.
 create function public.intake_prospects(p_token text, p_items jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -68,7 +82,7 @@ declare
   k jsonb;
   v_name text; v_loc text; v_reason text; v_industry text; v_service public.service_type;
   v_src text; v_checked date;
-  v_phone text; v_e164 text; v_wa boolean; v_email text; v_ig text; v_web text; v_host text;
+  v_phone text; v_e164 text; v_wa boolean; v_email text; v_ig text; v_web text; v_site text;
   v_contact uuid;
 begin
   if p_token is null or p_token !~ '^bpi_[A-Za-z0-9_-]{43}$' then
@@ -84,6 +98,12 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('import_prospects:' || v_ws::text, 0));
+  -- Opnieuw controleren ná het werkruimteslot, met row-lock: een intrekking of rotatie die intussen is vastgelegd
+  -- eindigt als 401; een intrekking die nog loopt wacht tot deze intake klaar is.
+  perform 1 from public.intake_keys where id = v_key_id and revoked_at is null for update;
+  if not found then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
   select count(*) into v_used from public.contacts
     where workspace_id = v_ws and origin = 'intake' and (created_at at time zone 'America/Paramaribo')::date = v_today;
 
@@ -91,6 +111,19 @@ begin
     v_i := v_i + 1;
     if jsonb_typeof(r) is distinct from 'object' then raise exception 'invalid_item %', v_i using errcode = '22023'; end if;
     k := r->'contact';
+    -- Strikt contract: geen onbekende velden, tekstvelden zijn strings, whatsapp is een boolean.
+    if exists (select 1 from jsonb_object_keys(r) f where f not in
+                 ('company','industry','location','service_fit','fit_reason','source_url','source_checked_on','contact'))
+       or exists (select 1 from unnest(array['company','location','service_fit','fit_reason','source_url','source_checked_on']) f
+                  where jsonb_typeof(r->f) is distinct from 'string')
+       or (r ? 'industry' and (jsonb_typeof(r->'industry') is distinct from 'string' or btrim(r->>'industry') = ''))
+       or jsonb_typeof(k) is distinct from 'object'
+       or exists (select 1 from jsonb_object_keys(k) f where f not in ('phone','whatsapp','email','instagram','website'))
+       or exists (select 1 from unnest(array['phone','email','instagram','website']) f
+                  where k ? f and (jsonb_typeof(k->f) is distinct from 'string' or btrim(k->>f) = ''))
+       or (k ? 'whatsapp' and jsonb_typeof(k->'whatsapp') is distinct from 'boolean') then
+      raise exception 'invalid_item %', v_i using errcode = '22023';
+    end if;
     v_name := btrim(r->>'company');
     v_loc := btrim(r->>'location');
     v_reason := btrim(r->>'fit_reason');
@@ -103,36 +136,40 @@ begin
        or concat(v_name, v_loc, v_reason, v_industry) ~ '[[:cntrl:]]'
        or r->>'service_fit' is null or r->>'service_fit' not in ('booking','bestel','reservering','webshop','website')
        or v_src is null or char_length(v_src) > 2000 or v_src !~* '^https?://[a-z0-9.-]+\.[a-z]{2,}(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'
-       or r->>'source_checked_on' is null or r->>'source_checked_on' !~ '^\d{4}-\d{2}-\d{2}$'
-       or jsonb_typeof(k) is distinct from 'object' then
+       or r->>'source_checked_on' !~ '^\d{4}-\d{2}-\d{2}$' then
       raise exception 'invalid_item %', v_i using errcode = '22023';
     end if;
     v_service := (r->>'service_fit')::public.service_type;
-    v_checked := (r->>'source_checked_on')::date;
+    begin
+      v_checked := (r->>'source_checked_on')::date;
+    exception when others then
+      raise exception 'invalid_item %', v_i using errcode = '22023';
+    end;
     if v_checked > v_today or v_checked < v_today - 30 then raise exception 'invalid_item %', v_i using errcode = '22023'; end if;
 
     v_phone := nullif(btrim(k->>'phone'), '');
     v_e164 := public.normalize_phone(v_phone);
     v_wa := case when v_phone is null then null else coalesce((k->>'whatsapp')::boolean, false) end;
     v_email := lower(nullif(btrim(k->>'email'), ''));
-    v_ig := lower(ltrim(nullif(btrim(k->>'instagram'), ''), '@'));
-    v_web := nullif(btrim(k->>'website'), '');
-    v_host := lower(substring(v_web from '^https?://(?:www\.)?([^/:?#]+)'));
-    if (v_phone is not null and v_e164 is null)
+    v_ig := nullif(btrim(k->>'instagram'), '');
+    v_web := public.website_canonical(nullif(btrim(k->>'website'), ''));
+    v_site := public.website_key(v_web);
+    if (v_phone is not null and (char_length(v_phone) > 40 or v_e164 is null))
+       or (v_ig is not null and v_ig !~ '^@?[A-Za-z0-9._]{1,30}$')
        or (v_email is not null and (char_length(v_email) > 254 or v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$'))
-       or (v_ig is not null and v_ig !~ '^[a-z0-9._]{1,30}$')
        or (v_web is not null and (char_length(v_web) > 300 or v_web !~* '^https?://[a-z0-9.-]+\.[a-z]{2,}(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'))
        or coalesce(v_e164, v_email, v_ig, v_web) is null then
       raise exception 'invalid_item %', v_i using errcode = '22023';
     end if;
+    v_ig := lower(ltrim(v_ig, '@'));
 
-    -- Dubbel: zelfde nummer, e-mail, Instagram, websitedomein of naam in deze werkruimte. Bestaande gegevens blijven onaangeroerd.
+    -- Dubbel: zelfde nummer, e-mail, Instagram, bedrijfssite (host + pad) of naam in deze werkruimte. Bestaande gegevens blijven onaangeroerd.
     if exists (
       select 1 from public.contacts x where x.workspace_id = v_ws and (
         (v_e164 is not null and x.phone_e164 = v_e164)
         or (v_email is not null and lower(btrim(x.email)) = v_email)
         or (v_ig is not null and lower(ltrim(btrim(x.instagram), '@')) = v_ig)
-        or (v_host is not null and lower(substring(x.website from '^https?://(?:www\.)?([^/:?#]+)')) = v_host)
+        or (v_site is not null and public.website_key(x.website) = v_site)
         or lower(btrim(x.name)) = lower(v_name)
       )
     ) then
@@ -162,7 +199,32 @@ begin
 end;
 $$;
 
--- 4. Rechten: alleen de intake-RPC is voor anon (de route) uitvoerbaar; verder niets.
+-- 5. Sleutelrotatie, atomair: vorige intrekken én nieuwe hash invoegen in één transactie.
+--    Security invoker: RLS en kolomrechten van de ingelogde gebruiker gelden; plus een expliciete lidcontrole en
+--    hetzelfde werkruimteslot als intake/import. Mislukt de insert, dan blijft de vorige sleutel gewoon werken.
+create function public.rotate_intake_key(p_workspace uuid, p_prefix text, p_hash text, p_label text default 'Claude-prospecting')
+returns uuid
+language plpgsql security invoker set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  if p_workspace is null or not coalesce(public.is_member(p_workspace), false) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('import_prospects:' || p_workspace::text, 0));
+  update public.intake_keys set revoked_at = now() where workspace_id = p_workspace and revoked_at is null;
+  insert into public.intake_keys (workspace_id, label, key_prefix, key_hash)
+  values (p_workspace, coalesce(nullif(btrim(p_label), ''), 'Claude-prospecting'), p_prefix, p_hash)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- 6. Rechten: alleen de intake-RPC is voor anon (de route) uitvoerbaar; verder niets.
 revoke execute on function public.intake_prospects(text, jsonb) from public, authenticated;
 grant execute on function public.intake_prospects(text, jsonb) to anon;
 revoke execute on function public.intake_keys_guard() from public, anon, authenticated;
+revoke execute on function public.rotate_intake_key(uuid, text, text, text) from public, anon;
+grant execute on function public.rotate_intake_key(uuid, text, text, text) to authenticated;
+revoke execute on function public.website_canonical(text) from public, anon, authenticated;
+revoke execute on function public.website_key(text) from public, anon, authenticated;
