@@ -12,6 +12,7 @@ import { mrr } from "@/lib/mrr";
 import { funnel, goalProgress } from "@/lib/funnel";
 import { sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay, todayItems } from "@/lib/today";
+import { dailyBriefing } from "@/lib/briefing";
 import { TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function VandaagPage() {
   const rate = latestRate(data.rates, now);
 
   const items = todayItems(data.deals, data.projects, now);
+  const briefing = dailyBriefing({ deals: data.deals, projects: data.projects, tasks }, now);
   const stats = taskStats(tasks, today);
   const attention = sortTasks(tasks.filter((task) => task.status !== "afgerond" && (
     task.status === "geblokkeerd" || (task.due_date !== null && task.due_date <= today)
@@ -49,13 +51,43 @@ export default async function VandaagPage() {
 
   return (
     <div className="space-y-4">
-      <header className="card flex items-center gap-4">
-        <div className="grid place-items-center size-12 rounded-xl border border-line text-lg font-semibold">{format(todayDate, "d")}</div>
-        <div>
-          <div className="text-sm text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</div>
-          <h1 className="text-xl md:text-2xl font-semibold">{greet(hour)} — dit is je dag.</h1>
+      <section className="card" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
+        <header className="flex items-center gap-4">
+          <div className="grid place-items-center size-12 shrink-0 rounded-xl border border-line text-lg font-semibold">{format(todayDate, "d")}</div>
+          <div className="min-w-0">
+            <div className="text-sm text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</div>
+            <h1 className="text-xl md:text-2xl font-semibold">{greet(hour)} — dit is je dag.</h1>
+          </div>
+        </header>
+        <div className="mt-4 border-t border-line pt-3">
+          <h2 id="dagbriefing-titel" className="card-title">Dagbriefing</h2>
+          <p className="text-sm" data-testid="briefing-samenvatting">{briefing.summary}</p>
+          {(briefing.counts.overdueTasks > 0 || briefing.counts.blockedTasks > 0 || briefing.counts.followUps > 0) && (
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              {briefing.counts.overdueTasks > 0 && <Link href={briefing.links.overdue} className="pill text-danger">{briefing.counts.overdueTasks} te laat</Link>}
+              {briefing.counts.blockedTasks > 0 && <Link href={briefing.links.blocked} className="pill">{briefing.counts.blockedTasks} geblokkeerd</Link>}
+              {briefing.counts.followUps > 0 && <Link href={briefing.links.followUps} className="pill">{briefing.counts.followUps} {briefing.counts.followUps === 1 ? "klant" : "klanten"}</Link>}
+            </div>
+          )}
+          {briefing.actions.length > 0 && (
+            <ol className="mt-2 divide-y divide-line">
+              {briefing.actions.map((a) => (
+                <li key={`${a.kind}-${a.id}`} data-testid="briefing-actie" data-tone={a.tone} data-kind={a.kind}>
+                  <Link href={a.href} className="flex min-h-11 items-start gap-3 rounded-lg px-1 py-2 hover:bg-bg">
+                    <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${a.tone === "vandaag" ? "bg-gold" : a.tone === "geblokkeerd" ? "bg-navy" : "bg-danger"}`} />
+                    <span className="min-w-0 flex-1">
+                      <span data-title className="block break-words text-sm font-medium">{a.title}</span>
+                      <span className={`block break-words text-xs ${a.tone === "vandaag" ? "text-muted" : "text-danger"}`}>{a.kind === "opdracht" ? "Opdracht" : "Klant"} · {a.detail}</span>
+                    </span>
+                    <span className="text-muted" aria-hidden>↗</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="underline">opdrachten</Link> en <Link href="/pipeline" className="underline">pipeline</Link>.</p>}
         </div>
-      </header>
+      </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {/* Vandaag doen */}
