@@ -117,13 +117,13 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
   const files = migrationFiles();
   const versions = files.map((f) => f.split("_")[0]);
   expect(new Set(versions).size).toBe(versions.length);
-  // De eerste drie zoals geregistreerd op live Supabase (list_migrations); nieuwe migraties komen daarna.
-  expect(files.slice(0, 3)).toEqual([
+  // Zoals geregistreerd op live Supabase (list_migrations).
+  expect(files).toEqual([
     "20261211173019_init.sql",
     "20261211173029_tasks.sql",
     "20261211174705_rpc_grants.sql",
+    "20261211184111_prospect_import.sql",
   ]);
-  expect(files.slice(3)).toEqual(["20261212090000_prospect_import.sql"]);
   expect([...versions].sort()).toEqual(versions);
 });
 

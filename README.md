@@ -19,7 +19,7 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
 1. **Supabase**: maak een (gratis) project op supabase.com en voer de migraties uit
    `supabase/migrations/` uit **op volgorde van bestandsnaam**:
    `20261211173019_init.sql` → `20261211173029_tasks.sql` → `20261211174705_rpc_grants.sql`
-   → `20261212090000_prospect_import.sql`.
+   → `20261211184111_prospect_import.sql`.
    Met de CLI: `supabase db push`. De versienummers zijn gelijk aan de historie van de live
    database, dus de CLI slaat migraties over die daar al zijn uitgevoerd.
 2. **Auth**: Supabase → Authentication → URL Configuration: zet *Site URL* op je

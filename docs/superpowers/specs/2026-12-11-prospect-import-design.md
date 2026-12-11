@@ -60,4 +60,4 @@ Repo, tests, screenshots en PR bevatten alleen fictieve gegevens (nummers in het
 Het echte bestand blijft in de privéomgeving; de dry-run rapporteert alleen aantallen.
 
 ## Uitrol (door de gebruiker)
-Migratie `20261212090000_prospect_import.sql` op Supabase toepassen vóór de deploy van deze code.
+Migratie `20261211184111_prospect_import.sql` op Supabase toepassen vóór de deploy van deze code.
