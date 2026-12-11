@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, parseAmount } from "@/lib/money";
 import { CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
@@ -18,7 +18,7 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
     start(async () => {
       await updateDealAction(deal.id, {
         service: (s("service") || null) as ServiceType | null,
-        value_cents: Math.round(Number(s("value").replace(",", ".") || 0) * 100),
+        value_cents: parseAmount(s("value")),
         currency: s("currency") as Currency,
         probability: Number(s("probability") || 0),
         next_action: s("next_action") || null,

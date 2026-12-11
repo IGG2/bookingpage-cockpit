@@ -22,3 +22,12 @@ test("format USD", () => expect(formatMoney({ cents: 4000, currency: "USD" })).t
 test("latestRate pakt meest recente ≤ datum", () =>
   expect(latestRate([{ date: "2026-12-01", usd_to_srd: 36 }, { date: "2026-12-10", usd_to_srd: 37 }, { date: "2026-12-20", usd_to_srd: 38 }] as FxRate[], new Date("2026-12-11"))).toBe(37));
 test("latestRate zonder koersen → null", () => expect(latestRate([], new Date())).toBeNull());
+
+import { parseAmount } from "@/lib/money";
+test("parseAmount: Nederlandse notatie", () => expect(parseAmount("1.250,50")).toBe(125050));
+test("parseAmount: alleen komma", () => expect(parseAmount("40,5")).toBe(4050));
+test("parseAmount: punt als decimaal", () => expect(parseAmount("100.50")).toBe(10050));
+test("parseAmount: punt als duizendtal", () => expect(parseAmount("1.250")).toBe(125000));
+test("parseAmount: heel getal", () => expect(parseAmount("300")).toBe(30000));
+test("parseAmount: leeg → 0", () => expect(parseAmount("")).toBe(0));
+test("parseAmount: onzin → NaN", () => expect(parseAmount("abc")).toBeNaN());

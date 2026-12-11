@@ -30,3 +30,13 @@ test("koppelingen toont status", async ({ page }) => {
   await expect(page.getByTestId("koppeling-github")).toContainText("Geen token");
   await expect(page.getByTestId("koppeling-vercel")).toContainText("Geen token");
 });
+
+test("ongeldige live-URL geeft nette melding", async ({ page, request }) => {
+  await reset(request, "empty");
+  await page.goto("/projecten");
+  await page.getByRole("button", { name: "Project toevoegen" }).click();
+  await page.getByLabel("Projectnaam").fill("Test");
+  await page.getByLabel("Live-URL").fill("javascript:alert(1)");
+  await page.getByRole("button", { name: "Opslaan" }).click();
+  await expect(page.getByText("Controleer de velden")).toBeVisible();
+});

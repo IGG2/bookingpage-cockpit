@@ -16,9 +16,13 @@ export const DealPatch = z.object({
   stage: z.enum(DEAL_STAGES), probability: z.number().int().min(0).max(100), next_action: z.string().nullable(),
   next_action_date: day.nullable(), expected_close: day.nullable(),
 }).partial();
+const optMatch = (re: RegExp, msg: string) => opt.refine((v) => v === null || re.test(v), msg);
 export const ProjectInput = z.object({
   name: text, type: z.enum(SERVICE_TYPES).nullable().optional(), stage: z.enum(PROJECT_STAGES).optional(),
-  deadline: day.nullable().optional(), github_repo: opt, vercel_project: opt, live_url: opt,
+  deadline: day.nullable().optional(),
+  github_repo: optMatch(/^[\w.-]+\/[\w.-]+$/, "Gebruik eigenaar/naam"),
+  vercel_project: optMatch(/^[\w.-]+$/, "Ongeldige Vercel-projectnaam"),
+  live_url: optMatch(/^https?:\/\/\S+$/i, "URL moet met http(s):// beginnen"),
 });
 export const PaymentInput = z.object({
   project_id: z.string().nullable().optional(), amount_cents: cents, currency: z.enum(CURRENCIES),

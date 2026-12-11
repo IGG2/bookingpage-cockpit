@@ -12,3 +12,10 @@ test("bedrag moet heel getal (centen) zijn", () =>
   expect(PaymentInput.safeParse({ amount_cents: 10.5, currency: "SRD", type: "aanbetaling", status: "verwacht", date: "2026-12-01" }).success).toBe(false));
 test("koers moet positief zijn", () => expect(FxRateInput.safeParse({ date: "2026-12-01", usd_to_srd: 0 }).success).toBe(false));
 test("datum moet YYYY-MM-DD zijn", () => expect(FxRateInput.safeParse({ date: "1-12-2026", usd_to_srd: 36 }).success).toBe(false));
+
+import { ProjectInput } from "@/data/schemas";
+test("live-URL moet http(s) zijn", () => expect(ProjectInput.safeParse({ name: "X", live_url: "javascript:alert(1)" }).success).toBe(false));
+test("geldige live-URL", () => expect(ProjectInput.safeParse({ name: "X", live_url: "https://salon.sr" }).success).toBe(true));
+test("GitHub-repo moet eigenaar/naam zijn", () => expect(ProjectInput.safeParse({ name: "X", github_repo: "../../user" }).success).toBe(false));
+test("geldige GitHub-repo", () => expect(ProjectInput.safeParse({ name: "X", github_repo: "acme/salon-glow" }).success).toBe(true));
+test("lege optionele velden mogen", () => expect(ProjectInput.safeParse({ name: "X", github_repo: "", live_url: "" }).success).toBe(true));

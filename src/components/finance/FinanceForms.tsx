@@ -1,9 +1,10 @@
 "use client";
 import { useState, useTransition } from "react";
 import { createPaymentAction, createSubscriptionAction, markPaymentReceivedAction, setFxRateAction, setSubscriptionStatusAction } from "@/data/actions";
+import { parseAmount } from "@/lib/money";
 import { CURRENCIES, type Currency, type PaymentStatus, type PaymentType, type SubscriptionStatus } from "@/lib/types";
 
-const toCents = (v: string) => Math.round(Number(v.replace(/\./g, "").replace(",", ".")) * 100);
+const toCents = parseAmount;
 
 function Modal({ title, onClose, onSubmit, children, pending }: { title: string; onClose: () => void; onSubmit: (fd: FormData) => void; children: React.ReactNode; pending: boolean }) {
   return (

@@ -38,3 +38,16 @@ export function latestRate(rates: FxRate[], onDate: Date): number | null {
   for (const r of rates) if (r.date <= day && (!best || r.date > best.date)) best = r;
   return best ? Number(best.usd_to_srd) : null;
 }
+
+/**
+ * Bedrag zoals de gebruiker het typt → centen. Komma = decimaal (NL); een punt is
+ * decimaal alleen als er 1–2 cijfers achter staan en geen komma is ("100.50"), anders duizendtal.
+ */
+export function parseAmount(input: string): number {
+  let s = input.trim().replace(/\s/g, "");
+  if (!s) return 0;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (!/^\d+\.\d{1,2}$/.test(s)) s = s.replace(/\./g, "");
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return Math.round(Number(s) * 100);
+}

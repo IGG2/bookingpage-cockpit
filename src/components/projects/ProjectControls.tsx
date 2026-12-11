@@ -13,6 +13,8 @@ export function StageSelect({ id, name, stage }: { id: string; name: string; sta
   );
 }
 
+const MSG = "Controleer de velden: GitHub als eigenaar/naam, URL met https://.";
+
 const fields = (fd: FormData) => {
   const s = (k: string) => String(fd.get(k) ?? "").trim();
   return { name: s("name"), type: (s("type") || null) as ServiceType | null, deadline: s("deadline") || null,
@@ -36,6 +38,7 @@ function Fields({ p }: { p?: Project }) {
 
 export function AddProject() {
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return (
     <>
@@ -43,9 +46,13 @@ export function AddProject() {
       {open && (
         <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
           <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3"
-            action={(fd) => start(async () => { await createProjectAction(fields(fd)); setOpen(false); })}>
+            action={(fd) => start(async () => {
+              setError("");
+              try { await createProjectAction(fields(fd)); setOpen(false); } catch { setError(MSG); }
+            })}>
             <h2 className="font-semibold">Nieuw project</h2>
             <Fields />
+            {error && <p className="text-sm text-danger">{error}</p>}
             <div className="flex gap-2 justify-end">
               <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Annuleren</button>
               <button className="btn-primary" disabled={pending}>Opslaan</button>
@@ -59,10 +66,15 @@ export function AddProject() {
 
 export function EditProject({ p }: { p: Project }) {
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   const [, start] = useTransition();
   return open ? (
-    <form className="space-y-2 border-t border-line pt-2" action={(fd) => start(async () => { await updateProjectAction(p.id, fields(fd)); setOpen(false); })}>
+    <form className="space-y-2 border-t border-line pt-2" action={(fd) => start(async () => {
+      setError("");
+      try { await updateProjectAction(p.id, fields(fd)); setOpen(false); } catch { setError(MSG); }
+    })}>
       <Fields p={p} />
+      {error && <p className="text-xs text-danger">{error}</p>}
       <button className="btn-primary w-full">Bewaren</button>
     </form>
   ) : <button className="text-xs underline text-muted" onClick={() => setOpen(true)}>Bewerken</button>;
