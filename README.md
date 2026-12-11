@@ -1,7 +1,7 @@
 # Cockpit — bedrijfsdashboard bookingpage.sr
 
-Dagelijks overzicht: Vandaag-scherm, pipeline, outreach, projecten (met GitHub/Vercel-status)
-en financiën in SRD + USD met vaste maandinkomsten (MRR).
+Dagelijks overzicht met opdrachten, pipeline, outreach, projecten met GitHub- en Vercel-status
+en financiën in SRD en USD met vaste maandinkomsten (MRR).
 
 Ontwerp: `docs/superpowers/specs/` · Bouwplan: `docs/superpowers/plans/`
 
@@ -16,8 +16,11 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
 
 ## Live zetten
 
-1. **Supabase**: maak een (gratis) project op supabase.com. Open de SQL-editor en voer
-   `supabase/migrations/0001_init.sql` uit (of `supabase db push` met de CLI).
+1. **Supabase**: maak een (gratis) project op supabase.com en voer de migraties uit
+   `supabase/migrations/` uit **op volgorde van bestandsnaam**:
+   `20261211173019_init.sql` → `20261211173029_tasks.sql` → `20261211174705_rpc_grants.sql`.
+   Met de CLI: `supabase db push`. De versienummers zijn gelijk aan de historie van de live
+   database, dus de CLI slaat migraties over die daar al zijn uitgevoerd.
 2. **Auth**: Supabase → Authentication → URL Configuration: zet *Site URL* op je
    Vercel-domein en voeg `https://<jouw-domein>/auth/callback` toe aan *Redirect URLs*.
 3. **Vercel**: importeer deze repo, zet de variabelen uit `.env.example`
@@ -26,6 +29,12 @@ Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
    - `GITHUB_TOKEN`: fine-grained token met *read-only* toegang tot je klant-repo's (Contents + Issues + Metadata).
    - `VERCEL_TOKEN`: Vercel → Account Settings → Tokens. Bij een team ook `VERCEL_TEAM_ID`.
 5. Log in met je e-mail (magic link). Bij de eerste login wordt je workspace aangemaakt.
+
+## Opdrachten
+
+Volg werk per status, werkgebied of project. De kaart op Vandaag toont opdrachten die te laat, geblokkeerd of vandaag gepland zijn. Projectkaarten linken door naar hun opdrachten en tonen hoeveel er zijn afgerond. De voortgang telt afgeronde opdrachten en gebruikt de kalender van Paramaribo voor deadlines.
+
+Via **Opdrachten → Opdrachten importeren** kun je maximaal 200 opdrachten tegelijk toevoegen uit een JSON-bestand. Gebruik `version` met waarde `1` en een `tasks`-lijst. Elke opdracht heeft minimaal `import_key` (een vaste sleutel van kleine letters, cijfers, `/`, `_` en `-`), `title` en `workstream`. Optioneel zijn `status`, `priority`, `due_date` (JJJJ-MM-DD), `next_step` en `source_url`. Herimport met dezelfde sleutel behoudt de eerder ingevoerde opdracht en latere wijzigingen. Koppel geïmporteerde opdrachten via **Bewerken** aan een project.
 
 ## Ontwikkelen
 

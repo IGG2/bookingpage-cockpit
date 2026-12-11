@@ -4,9 +4,9 @@ import { addDays, format, parseISO } from "date-fns";
 import { localDay } from "@/lib/today";
 import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
-import { DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, type QuickAddLead, type TouchpointIn } from "./schemas";
+import { DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
 import * as svc from "./service";
-import type { z } from "zod";
+import { z } from "zod";
 
 const done = () => revalidatePath("/", "layout");
 
@@ -37,6 +37,41 @@ export async function createProjectAction(input: z.input<typeof ProjectInput>) {
 export async function updateProjectAction(id: string, patch: Partial<z.input<typeof ProjectInput>>) {
   await (await getRepo()).update("projects", id, ProjectInput.partial().parse(patch));
   done();
+}
+export async function saveTaskAction(input: TaskIn, id?: string) {
+  const task = TaskInput.parse(input);
+  const repo = await getRepo();
+  if (id === undefined) {
+    await repo.insert("tasks", task);
+  } else {
+    await repo.update("tasks", z.uuid().parse(id), task);
+  }
+  done();
+}
+export async function updateTaskStatusAction(id: string, status: z.input<typeof TaskStatusInput>) {
+  await (await getRepo()).update("tasks", z.uuid().parse(id), { status: TaskStatusInput.parse(status) });
+  done();
+}
+export async function importTasksAction(raw: string) {
+  if (typeof raw !== "string" || new TextEncoder().encode(raw).byteLength > 500_000) {
+    return { error: "Gebruik een bestand van maximaal 500 kB." };
+  }
+  let content: unknown;
+  try {
+    content = JSON.parse(raw);
+  } catch {
+    return { error: "Dit bestand bevat geen geldige JSON." };
+  }
+  const parsed = TaskImportInput.safeParse(content);
+  if (!parsed.success) {
+    const index = parsed.error.issues[0]?.path[1];
+    return { error: typeof index === "number"
+      ? `Controleer de velden van opdracht ${index + 1} in het importbestand.`
+      : "Gebruik een Cockpit-importbestand met versie 1 en 1 tot 200 opdrachten." };
+  }
+  const inserted = await (await getRepo()).importTasks(parsed.data.tasks);
+  done();
+  return { inserted, skipped: parsed.data.tasks.length - inserted };
 }
 export async function createPaymentAction(input: z.input<typeof PaymentInput>) {
   await (await getRepo()).insert("payments", PaymentInput.parse(input));

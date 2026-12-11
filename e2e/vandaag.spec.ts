@@ -11,11 +11,13 @@ test("lege workspace: elke kaart toont lege staat", async ({ page, request }) =>
   await expect(page.getByTestId("kaart-deals")).toContainText("0");
 });
 
-test("overdue deal staat bovenaan met rode stip", async ({ page, request }) => {
+// Bewust verplaatst: achterstallige klantopvolging staat nu als actie in de dagbriefing, niet meer in "Vandaag doen".
+test("overdue deal staat in de dagbriefing als te laat", async ({ page, request }) => {
   await reset(request, "demo");
   await page.goto("/vandaag");
-  const first = page.getByTestId("kaart-vandaag").locator("li").first();
-  await expect(first.locator("[data-overdue=true]")).toBeVisible();
+  const actie = page.getByTestId("dagbriefing").getByTestId("briefing-actie").filter({ hasText: "Salon Glow opvolgen" });
+  await expect(actie).toHaveAttribute("data-tone", "te_laat");
+  await expect(page.getByTestId("kaart-vandaag").getByText("Salon Glow opvolgen")).toHaveCount(0);
 });
 
 test("weekritme vandaag afvinken blijft na reload", async ({ page, request }) => {

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/vandaag", label: "Vandaag", icon: "◎" },
+  { href: "/opdrachten", label: "Opdrachten", icon: "☷" },
   { href: "/pipeline", label: "Pipeline", icon: "▤" },
   { href: "/outreach", label: "Outreach", icon: "↗" },
   { href: "/projecten", label: "Projecten", icon: "▦" },
@@ -25,7 +26,7 @@ export function Nav() {
         const active = path.startsWith(i.href);
         return (
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
-            className={`flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl px-2 py-1 md:px-3 md:py-2 text-[11px] md:text-sm
+            className={`flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl px-1 py-1 md:px-3 md:py-2 text-[11px] md:text-sm
               ${active ? "text-navy md:bg-navy md:text-white font-medium" : "text-muted hover:text-ink"}
               ${i.href === "/koppelingen" ? "hidden md:flex" : ""}`}>
             <span aria-hidden className={`text-base ${active ? "text-gold" : ""}`}>{i.icon}</span>{i.label}
