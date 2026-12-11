@@ -16,8 +16,9 @@ beforeAll(async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     create role authenticated;
+    create role anon;
   `);
-  await db.exec(readFileSync("supabase/migrations/0001_init.sql", "utf8"));
+  for (const f of ["0001_init.sql", "0002_rpc_grants.sql"]) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
 });
 
 test("alle tabellen bestaan met RLS aan", async () => {
@@ -54,4 +55,22 @@ test("RLS: gebruiker ziet alleen eigen workspace", async () => {
 test("geld als integer centen met valuta-enum", async () => {
   await expect(db.exec(`insert into payments (workspace_id, amount_cents, currency, type, status, date)
     values ('10000000-0000-0000-0000-000000000001', 100, 'EUR', 'aanbetaling', 'verwacht', '2026-12-01')`)).rejects.toThrow();
+});
+
+test("anon mag de hulpfuncties niet aanroepen", async () => {
+  await db.exec(`set role anon`);
+  try {
+    await expect(db.query(`select ensure_workspace()`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select is_member('10000000-0000-0000-0000-000000000001')`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec(`reset role`);
+  }
+});
+
+test("ingelogde gebruiker mag ensure_workspace wel aanroepen", async () => {
+  const c = "00000000-0000-0000-0000-00000000000c";
+  await db.exec(`insert into auth.users values ('${c}'); set role authenticated; select set_config('request.jwt.claim.sub', '${c}', false);`);
+  const r = await db.query<{ ensure_workspace: string }>(`select ensure_workspace()`);
+  await db.exec(`reset role`);
+  expect(r.rows[0].ensure_workspace).toMatch(/^[0-9a-f-]{36}$/);
 });
