@@ -1,0 +1,69 @@
+"use client";
+import { useState, useTransition } from "react";
+import { createProjectAction, updateProjectAction } from "@/data/actions";
+import { PROJECT_STAGE_LABELS, PROJECT_STAGES, SERVICE_LABELS, SERVICE_TYPES, type Project, type ProjectStage, type ServiceType } from "@/lib/types";
+
+export function StageSelect({ id, name, stage }: { id: string; name: string; stage: ProjectStage }) {
+  const [, start] = useTransition();
+  return (
+    <select aria-label={`Fase van ${name}`} defaultValue={stage} className="input py-1"
+      onChange={(e) => start(() => updateProjectAction(id, { stage: e.target.value as ProjectStage }))}>
+      {PROJECT_STAGES.map((s) => <option key={s} value={s}>{PROJECT_STAGE_LABELS[s]}</option>)}
+    </select>
+  );
+}
+
+const fields = (fd: FormData) => {
+  const s = (k: string) => String(fd.get(k) ?? "").trim();
+  return { name: s("name"), type: (s("type") || null) as ServiceType | null, deadline: s("deadline") || null,
+    github_repo: s("github_repo"), vercel_project: s("vercel_project"), live_url: s("live_url") };
+};
+
+function Fields({ p }: { p?: Project }) {
+  return (
+    <>
+      <label className="block text-sm">Projectnaam<input name="name" required defaultValue={p?.name} className="input mt-1" /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <select name="type" aria-label="Type" defaultValue={p?.type ?? ""} className="input"><option value="">Type…</option>{SERVICE_TYPES.map((s) => <option key={s} value={s}>{SERVICE_LABELS[s]}</option>)}</select>
+        <input name="deadline" type="date" aria-label="Deadline" defaultValue={p?.deadline ?? ""} className="input" />
+      </div>
+      <input name="github_repo" aria-label="GitHub-repo" placeholder="GitHub-repo (eigenaar/naam)" defaultValue={p?.github_repo ?? ""} className="input" />
+      <input name="vercel_project" aria-label="Vercel-project" placeholder="Vercel project-ID of naam" defaultValue={p?.vercel_project ?? ""} className="input" />
+      <input name="live_url" aria-label="Live-URL" placeholder="https://…" defaultValue={p?.live_url ?? ""} className="input" />
+    </>
+  );
+}
+
+export function AddProject() {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <button className="btn-primary" onClick={() => setOpen(true)}>Project toevoegen</button>
+      {open && (
+        <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
+          <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3"
+            action={(fd) => start(async () => { await createProjectAction(fields(fd)); setOpen(false); })}>
+            <h2 className="font-semibold">Nieuw project</h2>
+            <Fields />
+            <div className="flex gap-2 justify-end">
+              <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Annuleren</button>
+              <button className="btn-primary" disabled={pending}>Opslaan</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditProject({ p }: { p: Project }) {
+  const [open, setOpen] = useState(false);
+  const [, start] = useTransition();
+  return open ? (
+    <form className="space-y-2 border-t border-line pt-2" action={(fd) => start(async () => { await updateProjectAction(p.id, fields(fd)); setOpen(false); })}>
+      <Fields p={p} />
+      <button className="btn-primary w-full">Bewaren</button>
+    </form>
+  ) : <button className="text-xs underline text-muted" onClick={() => setOpen(true)}>Bewerken</button>;
+}

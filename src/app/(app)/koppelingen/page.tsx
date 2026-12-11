@@ -1,0 +1,31 @@
+export const dynamic = "force-dynamic";
+
+const ITEMS = [
+  { id: "github", name: "GitHub", env: "GITHUB_TOKEN", what: "Laatste commit en open issues per project." },
+  { id: "vercel", name: "Vercel", env: "VERCEL_TOKEN", what: "Deploymentstatus en preview-link per project." },
+  { id: "chatwoot", name: "Chatwoot (WhatsApp, Instagram, Facebook, mail)", env: "CHATWOOT_TOKEN", what: "Alle berichten in één inbox — fase 2." },
+  { id: "ai", name: "AI (OpenAI of Claude)", env: "AI_API_KEY", what: "Samenvattingen, antwoordvoorstellen en dagbriefing — fase 2." },
+];
+
+export default function KoppelingenPage() {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold">Koppelingen</h1>
+      <div className="grid md:grid-cols-2 gap-3">
+        {ITEMS.map((i) => {
+          const on = !!process.env[i.env];
+          return (
+            <div key={i.id} data-testid={`koppeling-${i.id}`} className="card space-y-1">
+              <div className="flex justify-between items-center">
+                <span className="font-medium">{i.name}</span>
+                <span className={`pill ${on ? "bg-ok! text-white!" : ""}`}>{on ? "Verbonden" : "Geen token"}</span>
+              </div>
+              <p className="text-sm text-muted">{i.what}</p>
+              {!on && <p className="text-xs text-muted">Zet <code>{i.env}</code> in de omgevingsvariabelen van Vercel.</p>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
