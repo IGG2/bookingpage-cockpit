@@ -1,0 +1,156 @@
+import Link from "next/link";
+import { addDays, differenceInCalendarDays, format, parseISO, startOfISOWeek, subDays } from "date-fns";
+import { nl } from "date-fns/locale";
+import { getRepo } from "@/data";
+import { getDashboardData } from "@/data/service";
+import { Amount } from "@/components/finance/Amount";
+import { AddGoal, GoalStep, QuickNote, WeekRhythm } from "@/components/today/TodayClient";
+import { monthPeriods } from "@/lib/finance";
+import { realizedIncome } from "@/lib/forecast";
+import { latestRate } from "@/lib/money";
+import { mrr } from "@/lib/mrr";
+import { funnel, goalProgress } from "@/lib/funnel";
+import { localDay, todayItems } from "@/lib/today";
+
+export const dynamic = "force-dynamic";
+
+const greet = (h: number) => (h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond");
+
+export default async function VandaagPage() {
+  const now = new Date();
+  const today = localDay(now);
+  const todayDate = parseISO(today);
+  const data = await getDashboardData(await getRepo());
+  const rate = latestRate(data.rates, now);
+
+  const items = todayItems(data.deals, data.projects, now);
+  const month = monthPeriods(now, 0, 0)[0];
+  const realized = realizedIncome(data.payments, month.period, "SRD", rate);
+  const monthlyRecurring = mrr(data.subs, now, "SRD", rate);
+  const revenueGoal = data.goals.find((g) => g.title.trim().toLowerCase() === "omzet");
+  const otherGoals = data.goals.filter((g) => g !== revenueGoal);
+  const realizedSrd = realized.total ? realized.total.cents / 100 : realized.perCurrency.SRD / 100;
+  const revenuePct = revenueGoal ? Math.min(100, Math.round((realizedSrd / revenueGoal.target) * 100)) : 0;
+
+  const since = subDays(todayDate, 90).toISOString().slice(0, 10);
+  const f = funnel(data.deals.filter((d) => d.created_at.slice(0, 10) >= since), data.touchpoints.filter((t) => t.at.slice(0, 10) >= since).length);
+  const openDeals = data.deals.filter((d) => d.stage !== "gewonnen" && d.stage !== "verloren");
+  const waiting = openDeals.filter((d) => d.stage === "offerte");
+  const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
+  const notes = [...data.notes].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
+
+  return (
+    <div className="space-y-4">
+      <header className="card flex items-center gap-4">
+        <div className="grid place-items-center size-12 rounded-xl border border-line text-lg font-semibold">{format(todayDate, "d")}</div>
+        <div>
+          <div className="text-sm text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</div>
+          <h1 className="text-xl md:text-2xl font-semibold">{greet(hour)} — dit is je dag.</h1>
+        </div>
+      </header>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {/* Vandaag doen */}
+        <section className="card md:col-span-2" data-testid="kaart-vandaag">
+          <h2 className="card-title">Vandaag doen <span className="text-muted font-normal">{items.length} items</span></h2>
+          {items.length === 0 ? <p className="text-sm text-muted">Niets op te volgen. Tijd voor nieuwe outreach.</p> : (
+            <ul className="divide-y divide-line">
+              {items.slice(0, 6).map((i, n) => (
+                <li key={n}>
+                  <Link href={i.href} className="flex items-start gap-3 py-2 hover:bg-bg rounded-lg px-1">
+                    <span data-overdue={i.overdue} className={`mt-1.5 size-2 rounded-full shrink-0 ${i.overdue ? "bg-danger" : "bg-gold"}`} />
+                    <span className="flex-1">
+                      <span className="block text-sm font-medium">{i.title}</span>
+                      <span className={`block text-xs ${i.overdue ? "text-danger" : "text-muted"}`}>{i.detail}</span>
+                    </span>
+                    <span className="text-muted" aria-hidden>↗</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Omzet deze maand */}
+        <section className="card" data-testid="kaart-omzet">
+          <h2 className="card-title">Omzet deze maand</h2>
+          <Amount sum={realized} to="SRD" className="text-3xl font-semibold" />
+          {revenueGoal ? (
+            <>
+              <div className="mt-4 h-2 rounded-full bg-bg overflow-hidden"><div className="h-full bg-gold" style={{ width: `${revenuePct}%` }} /></div>
+              <p className="mt-2 text-xs text-muted">{revenuePct}% van doel SRD {revenueGoal.target.toLocaleString("nl-NL")}</p>
+            </>
+          ) : <p className="mt-3 text-xs text-muted">Stel een omzetdoel in (doel met de naam “Omzet”).</p>}
+          <p className="mt-3 text-xs text-muted">Vaste inkomsten: <Amount sum={monthlyRecurring} to="SRD" inline className="font-medium text-ink" /> /mnd</p>
+        </section>
+
+        {/* Open deals */}
+        <section className="card" data-testid="kaart-deals">
+          <h2 className="card-title">Open deals <Link href="/pipeline" className="text-muted" aria-label="Naar pipeline">↗</Link></h2>
+          <div className="text-3xl font-semibold">{openDeals.length}</div>
+          <p className="mt-2 text-xs text-muted">
+            {waiting.length > 0 ? <><span className="font-medium text-ink">{waiting.length} wachten op reactie:</span> {waiting.map((d) => d.contact_name).join(", ")}</> : "Geen offertes open."}
+          </p>
+        </section>
+
+        {/* Funnel */}
+        <section className="card" data-testid="kaart-funnel">
+          <h2 className="card-title">Funnel <span className="pill">90 dagen</span></h2>
+          <div className="relative mx-auto size-44">
+            {[
+              { v: f.interacties, cls: "inset-0 bg-bg", pos: "top-2" },
+              { v: f.gesprek, cls: "inset-5 bg-line", pos: "top-8" },
+              { v: f.offerte, cls: "inset-11 bg-navy-soft/30", pos: "top-14" },
+              { v: f.gewonnen, cls: "inset-[4.25rem] bg-gold", pos: "" },
+            ].map((c, i) => (
+              <div key={i} className={`absolute rounded-full ${c.cls} grid ${i === 3 ? "place-items-center" : "justify-items-center"}`}>
+                <span className={`${i === 3 ? "" : "mt-1.5"} text-xs font-semibold`}>{c.v}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-center text-xs text-muted">interacties › gesprek › offerte › gewonnen</p>
+        </section>
+
+        {/* Doelen */}
+        <section className="card" data-testid="kaart-doelen">
+          <h2 className="card-title">Doelen <AddGoal defaultDeadline={format(addDays(todayDate, 90), "yyyy-MM-dd")} /></h2>
+          {otherGoals.length === 0 ? <p className="text-sm text-muted">Nog geen doelen.</p> : (
+            <ul className="space-y-3">
+              {otherGoals.map((g) => {
+                const p = goalProgress(g, now);
+                const left = differenceInCalendarDays(parseISO(g.deadline), todayDate);
+                return (
+                  <li key={g.id} className="text-sm">
+                    <div className="flex justify-between gap-2"><span className="font-medium">{g.title}</span><GoalStep id={g.id} current={g.current} /></div>
+                    <div className="mt-1 h-1.5 rounded-full bg-bg overflow-hidden"><div className={`h-full ${p.onSchedule ? "bg-navy" : "bg-danger"}`} style={{ width: `${p.pct}%` }} /></div>
+                    <div className="mt-1 flex justify-between text-xs text-muted">
+                      <span>{p.pct >= 100 ? "Gehaald" : p.onSchedule ? "Op schema" : "Achter op schema"}</span>
+                      <span>{g.current.toLocaleString("nl-NL")} / {g.target.toLocaleString("nl-NL")}{p.pct < 100 && ` · nog ${Math.max(0, left)} dagen`}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Weekritme */}
+        <section className="card" data-testid="kaart-week">
+          <h2 className="card-title">Deze week <span className="text-muted font-normal">week {format(todayDate, "I")}</span></h2>
+          <WeekRhythm week={week} today={today} done={data.routine.filter((r) => r.done).map((r) => r.date)} />
+          <p className="mt-3 text-xs text-muted">Een vinkje = je dagelijkse outreach gedaan. De gouden rand is vandaag.</p>
+        </section>
+
+        {/* Vastleggen */}
+        <section className="card" data-testid="kaart-vastleggen">
+          <h2 className="card-title">Vastleggen</h2>
+          <QuickNote />
+          <ul className="mt-3 space-y-1 text-sm">
+            {notes.map((n) => <li key={n.id} className="text-muted">• {n.body}</li>)}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

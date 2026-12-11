@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cockpit — bedrijfsdashboard bookingpage.sr
 
-## Getting Started
+Dagelijks overzicht: Vandaag-scherm, pipeline, outreach, projecten (met GitHub/Vercel-status)
+en financiën in SRD + USD met vaste maandinkomsten (MRR).
 
-First, run the development server:
+Ontwerp: `docs/superpowers/specs/` · Bouwplan: `docs/superpowers/plans/`
+
+## Meteen proberen (demo, zonder account)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+COCKPIT_DEMO=1 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 — voorbeelddata, niets wordt opgeslagen.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Live zetten
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Supabase**: maak een (gratis) project op supabase.com. Open de SQL-editor en voer
+   `supabase/migrations/0001_init.sql` uit (of `supabase db push` met de CLI).
+2. **Auth**: Supabase → Authentication → URL Configuration: zet *Site URL* op je
+   Vercel-domein en voeg `https://<jouw-domein>/auth/callback` toe aan *Redirect URLs*.
+3. **Vercel**: importeer deze repo, zet de variabelen uit `.env.example`
+   (laat `COCKPIT_DEMO` leeg) en deploy.
+4. **Tokens (optioneel)**:
+   - `GITHUB_TOKEN`: fine-grained token met *read-only* toegang tot je klant-repo's (Contents + Issues + Metadata).
+   - `VERCEL_TOKEN`: Vercel → Account Settings → Tokens. Bij een team ook `VERCEL_TEAM_ID`.
+5. Log in met je e-mail (magic link). Bij de eerste login wordt je workspace aangemaakt.
 
-## Learn More
+## Ontwikkelen
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx vitest run                     # rekenlogica, data-laag, migratie (PGlite), koppelingen
+npx playwright test --trace off    # schermen in demo-modus
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Alle rekenlogica staat in `src/lib/` (pure functies, getest). Data via `src/data/`:
+één `Repo`-interface met een Supabase- en een in-memory (demo) implementatie.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Volgende fases
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Fase 2**: Chatwoot-inbox (WhatsApp Cloud API + mail), AI-samenvattingen, AI-vraagbalk, dagbriefing.
+- **Fase 3**: Instagram/Facebook/TikTok via Chatwoot, campagnecijfers, Cijfers-scherm.
