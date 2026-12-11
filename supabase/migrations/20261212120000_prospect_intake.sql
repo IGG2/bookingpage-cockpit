@@ -64,10 +64,11 @@ language sql immutable set search_path = '' as $$
   from (select regexp_match(p, '^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]+)([^?#]*)') as m) s
 $$;
 
--- 4. Intake-RPC. Security definer (anon heeft geen tabelrechten), werkruimte uit de sleutel,
---    zelfde slot als import_prospects, max. 10 nieuwe per kalenderdag in Paramaribo.
+-- 4. Intake-RPC. SECURITY INVOKER: alleen aanroepbaar door service_role, en uitsluitend vanuit de Supabase Edge
+--    Function prospect-intake (die eerst het bpi_-token controleert). Werkruimte uit de sleutel, zelfde slot als
+--    import_prospects, max. 10 nieuwe per kalenderdag in Paramaribo. Anon en authenticated kunnen haar niet aanroepen.
 create function public.intake_prospects(p_token text, p_items jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security invoker set search_path = '' as $$
 declare
   c_limit constant int := 10;
   v_key_id uuid;
@@ -220,11 +221,19 @@ begin
 end;
 $$;
 
--- 6. Rechten: alleen de intake-RPC is voor anon (de route) uitvoerbaar; verder niets.
-revoke execute on function public.intake_prospects(text, jsonb) from public, authenticated;
-grant execute on function public.intake_prospects(text, jsonb) to anon;
+-- 6. Rechten. Intake: alleen de bestaande rol service_role (Edge Function), met precies wat de RPC nodig heeft.
+--    Anon krijgt voor deze feature niets; authenticated alleen sleutelbeheer (zie hierboven) en rotatie.
+revoke execute on function public.intake_prospects(text, jsonb) from public, anon, authenticated;
+grant execute on function public.intake_prospects(text, jsonb) to service_role;
+revoke all on intake_keys from service_role;
+grant select (id, workspace_id, key_hash, revoked_at) on intake_keys to service_role;
+grant update (last_used_at) on intake_keys to service_role; -- ook nodig voor SELECT … FOR UPDATE
+grant select, insert on contacts to service_role;
+grant insert on deals to service_role;
+grant execute on function public.normalize_phone(text) to service_role;
 revoke execute on function public.intake_keys_guard() from public, anon, authenticated;
 revoke execute on function public.rotate_intake_key(uuid, text, text, text) from public, anon;
 grant execute on function public.rotate_intake_key(uuid, text, text, text) to authenticated;
 revoke execute on function public.website_canonical(text) from public, anon, authenticated;
 revoke execute on function public.website_key(text) from public, anon, authenticated;
+grant execute on function public.website_canonical(text), public.website_key(text) to service_role;

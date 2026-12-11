@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { isDemo } from "@/lib/env";
 import type { IntakeItemIn, IntakeResult } from "@/lib/intake";
 import { getRepo } from "./index";
@@ -20,11 +19,31 @@ export function newIntakeToken() {
   return { token, prefix: token.slice(0, 10), hash: hashIntakeToken(token) };
 }
 
+const COUNTS = ["ontvangen", "nieuw", "dubbel", "limiet", "resterend_vandaag"] as const;
+
+/** Alleen bekende tellingen overnemen, met gecontroleerde types; al het andere wordt genegeerd. */
+export function pickIntakeResult(body: unknown): IntakeResult | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (b.ok !== true || typeof b.dag !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.dag)) return null;
+  const out = { dag: b.dag } as IntakeResult;
+  for (const k of COUNTS) {
+    const v = b[k];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 10) return null;
+    out[k] = v;
+  }
+  return out;
+}
+
+/** Vaste ingang naar de Supabase Edge Function in hetzelfde project. */
+export const edgeIntakeUrl = (supabaseUrl: string) => `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/prospect-intake`;
+
 /**
- * Voert de intake uit voor de werkruimte die bij de sleutel hoort. Met een lege lijst controleert
- * dit alleen de sleutel (401 vs. 422). Productie: RPC met de publieke anon-sleutel, geen service-role.
+ * Voert de intake uit voor de werkruimte die bij de sleutel hoort. Met een lege lijst controleert dit alleen de
+ * sleutel (401 vs. 422). Demo: lokaal in het geheugen. Productie: de Supabase Edge Function prospect-intake, met
+ * alleen dezelfde beperkte bpi_-bearer; Vercel heeft geen database-credential voor deze route.
  */
-export async function runIntake(token: string, items: IntakeItemIn[]): Promise<IntakeOutcome> {
+export async function runIntake(token: string, items: IntakeItemIn[], fetcher: typeof fetch = fetch): Promise<IntakeOutcome> {
   try {
     if (isDemo()) {
       const r = ((await getRepo()) as MemoryRepo).intakeByHash(hashIntakeToken(token), items);
@@ -32,14 +51,16 @@ export async function runIntake(token: string, items: IntakeItemIn[]): Promise<I
       if (r === "invalid_batch") return { kind: "invalid" };
       return { kind: "ok", result: r };
     }
-    const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    const res = await fetcher(edgeIntakeUrl(process.env.NEXT_PUBLIC_SUPABASE_URL!), {
+      method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20_000),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prospects: items }),
     });
-    const { data, error } = await sb.rpc("intake_prospects", { p_token: token, p_items: items });
-    if (!error) return { kind: "ok", result: data as IntakeResult };
-    if (error.code === "28000") return { kind: "unauthorized" };
-    if (error.code?.startsWith("22")) return { kind: "invalid" };
-    return { kind: "error" };
+    if (res.status === 401) return { kind: "unauthorized" };
+    if (res.status === 422 || res.status === 400) return { kind: "invalid" };
+    if (res.status !== 200) return { kind: "error" };
+    const result = pickIntakeResult(await res.json().catch(() => null));
+    return result ? { kind: "ok", result } : { kind: "error" };
   } catch {
     return { kind: "error" };
   }

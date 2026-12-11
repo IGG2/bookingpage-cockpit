@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Controleert op een echte (wegwerp)Postgres dat gelijktijdige intrekking/rotatie een lopende intake als 401 laat eindigen.
-# PGlite (tests/db) heeft maar één verbinding, daarom dit aparte script. Alleen fictieve sleutels; nooit tegen productie.
+# PGlite (tests/db) heeft maar één verbinding, daarom dit aparte script. Intake draait als service_role (zoals de Edge Function). Alleen fictieve sleutels; nooit tegen productie.
 # Gebruik: PGHOST=… PGPORT=… PGUSER=postgres scripts/intake-concurrency-check.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,7 @@ create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
 grant usage on schema auth to authenticated, anon;
 SQL
 for f in $(ls supabase/migrations/*.sql | sort); do P -f "$f" >/dev/null; done
@@ -27,7 +28,7 @@ P -c "insert into auth.users values ('$U'); insert into workspaces (id, name) va
       insert into intake_keys (workspace_id, key_prefix, key_hash) values ('$W', 'bpi_HHHHHH', '$(sha "$T1")');" >/dev/null
 TODAY=$(P -c "select (now() at time zone 'America/Paramaribo')::date")
 ITEM() { echo "[{\"company\":\"Gelijktijdig $1\",\"location\":\"Paramaribo\",\"service_fit\":\"booking\",\"fit_reason\":\"Fictieve test voor gelijktijdigheid.\",\"source_url\":\"https://voorbeeld.example/$1\",\"source_checked_on\":\"$TODAY\",\"contact\":{\"email\":\"t$1@voorbeeld.example\"}}]"; }
-intake() { P -c "set role anon; select public.intake_prospects('$1', '$(ITEM "$2")'::jsonb)" 2>&1 || true; }
+intake() { P -c "set role service_role; select public.intake_prospects('$1', '$(ITEM "$2")'::jsonb)" 2>&1 || true; }
 
 fail=0
 check() { if grep -q "$2" <<<"$3"; then echo "OK   $1"; else echo "FOUT $1: $3"; fail=1; fi; }

@@ -24,6 +24,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     create role authenticated;
     create role anon;
+    create role service_role bypassrls;
   `);
   for (const f of migrationFiles()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
 });
@@ -255,8 +256,9 @@ const item = (n: number, p: Record<string, unknown> = {}, contact: Record<string
   source_checked_on: TODAY, contact, ...p,
 });
 let TODAY = "";
+/** Zoals in productie: alleen de Edge Function (service_role) roept de intake-RPC aan. */
 const intake = async (token: string | null, items: unknown) => {
-  await db.exec("set role anon");
+  await db.exec("set role service_role");
   try {
     return (await db.query<{ r: Record<string, number | string> }>("select public.intake_prospects($1, $2::jsonb) as r", [token, JSON.stringify(items)])).rows[0].r;
   } finally {
@@ -435,6 +437,33 @@ test("rotatie: alleen voor leden van de eigen werkruimte; anon mag niet", async 
   expect(await activeKeys(W3)).toEqual(["bpi_EEEEEE"]);
   expect(await activeKeys(W4)).toEqual(["bpi_BBBBBB"]);
   expect(await intake(TOKEN4, [item(97)])).toMatchObject({ nieuw: 1 });
+});
+
+test("DB-intake is niet direct aanroepbaar door anon of authenticated; functie is SECURITY INVOKER", async () => {
+  await db.exec("set role anon");
+  try {
+    await expect(db.query("select public.intake_prospects($1, $2::jsonb)", [TOKEN4, JSON.stringify([item(98)])])).rejects.toThrow(/permission denied/);
+    await expect(db.query("select public.rotate_intake_key($1, 'bpi_ZZZZZZ', $2)", [W4, sha("z")])).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  await asUser(U4, async () => {
+    await expect(db.query("select public.intake_prospects($1, $2::jsonb)", [TOKEN4, JSON.stringify([item(98)])])).rejects.toThrow(/permission denied/);
+  });
+  const fn = await db.query<{ secdef: boolean; cfg: string[] }>("select prosecdef as secdef, proconfig as cfg from pg_proc where proname = 'intake_prospects'");
+  expect(fn.rows[0]).toEqual({ secdef: false, cfg: ['search_path=""'] });
+  const grants = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r
+    where has_function_privilege(r.oid, 'public.intake_prospects(text, jsonb)', 'execute') and r.rolname in ('public','anon','authenticated','service_role')`);
+  expect(grants.rows.map((x) => x.r)).toEqual(["service_role"]);
+  // service_role leest geen andere sleutelkolommen dan nodig en kan sleutels niet aanmaken of intrekken
+  await db.exec("set role service_role");
+  try {
+    await expect(db.query("select label from intake_keys")).rejects.toThrow(/permission denied/);
+    await expect(db.exec("update intake_keys set revoked_at = now()")).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`insert into intake_keys (workspace_id, key_prefix, key_hash) values ('${W4}', 'bpi_ZZZZZZ', '${sha("z")}')`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
 });
 
 test("intake rechten: anon leest niets; ingelogde leden lezen geen hash, kunnen intrekken maar niet heractiveren", async () => {

@@ -7,19 +7,21 @@ De route kan **alleen toevoegen**. Hij geeft uitsluitend tellingen terug en lees
 
 | Eis | Uitwerking |
 |---|---|
-| Geen service-role, geen algemene rechten | De route gebruikt de publieke anon-key. Die mag alleen de functie `public.intake_prospects(p_token, p_items)` uitvoeren. Anon heeft geen enkel tabelrecht. |
+| Keten | Claude → `POST https://bookingpage-cockpit.vercel.app/api/prospect-intake` (Vercel, vaste ingang) → Supabase Edge Function `prospect-intake` (zelfde project) → RPC `public.intake_prospects`. Op elke stap reist alleen het beperkte `bpi_`-token mee. |
+| Geen databasecredential buiten Supabase | Vercel en Claude hebben geen database- of service-sleutel voor deze route. Alleen de Edge Function, die in Supabase draait, gebruikt de ingebouwde serversleutel (`SUPABASE_SECRET_KEYS.default`, anders legacy `SUPABASE_SERVICE_ROLE_KEY`), en uitsluitend voor `POST {SUPABASE_URL}/rest/v1/rpc/intake_prospects`. Die sleutel komt nooit in een response, log of ander netwerkdoel. |
+| Anon en authenticated kunnen de DB-intake niet aanroepen | `intake_prospects` is `SECURITY INVOKER` met `search_path = ''`. `EXECUTE` is ingetrokken voor `public`, `anon` en `authenticated` en alleen verleend aan de bestaande rol `service_role`. Anon krijgt voor deze feature geen tabel- of functierechten. Vastgelegd in `tests/db/migration.test.ts`. |
+| Minimale rechten voor service_role | `intake_keys`: alleen `select(id, workspace_id, key_hash, revoked_at)` en `update(last_used_at)` (die laatste is ook nodig voor `FOR UPDATE`); geen insert, geen intrekken, geen andere kolommen. Daarnaast `select, insert` op `contacts`, `insert` op `deals` en `execute` op `normalize_phone`, `website_key` en `website_canonical`. |
+| Edge Function zelf | `verify_jwt = false` voor alleen deze functie, omdat het `bpi_`-token geen JWT is. In plaats daarvan doet de functie eigen bearer-authenticatie: vorm van het token, daarna de gehashte DB-controle in de RPC. Verder: alleen POST, `Content-Type: application/json`, ≤ 32 000 bytes, exact `{"prospects":[1–10 objecten]}`. Ze voert uitsluitend de vaste RPC uit en geeft vaste, geanonimiseerde antwoorden (`niet_geautoriseerd`, `ongeldig`, `serverfout`, enz.) plus alleen gecontroleerde tellingen. Code: `supabase/functions/prospect-intake/`. |
 | Eén sleutel, één werkruimte | Tabel `intake_keys` bewaart per werkruimte hooguit één actieve sleutel, als **SHA-256-hash**. De functie leidt de werkruimte af uit de sleutel. Een `workspace_id` in het verzoek wordt geweigerd (strikt schema, 422). |
 | Intrekbaar | `revoked_at` zetten maakt de sleutel direct ongeldig. Een trigger verbiedt heractiveren. |
 | Atomaire rotatie | `public.rotate_intake_key(p_workspace, p_prefix, p_hash, p_label)`: `SECURITY INVOKER`, `search_path = ''`, expliciete lidcontrole (`is_member`), hetzelfde werkruimteslot als intake/import, `EXECUTE` alleen voor `authenticated`. Vorige intrekken en nieuwe hash invoegen gebeurt in één transactie: mislukt de insert, dan blijft de werkende sleutel actief. |
 | Gelijktijdige intrekking | Na het werkruimteslot controleert de intake de sleutel opnieuw met een row-lock (`FOR UPDATE`). Een intrekking of rotatie die intussen is vastgelegd, eindigt als 401. Een intrekking die nog loopt, wacht tot de lopende intake klaar is. Getest op echte Postgres met `scripts/intake-concurrency-check.sh`. |
 | Geen leesroute | De route kent alleen POST (GET geeft 405). De functie geeft alleen `{dag, ontvangen, nieuw, dubbel, limiet, resterend_vandaag}` terug. |
-| Scherpe GRANTs | `intake_prospects`: `SECURITY DEFINER`, `search_path = ''`, alleen `EXECUTE` voor `anon` (ingetrokken voor `public` en `authenticated`). `intake_keys`: leden lezen alle kolommen **behalve** `key_hash`, voegen alleen `workspace_id, label, key_prefix, key_hash` in en zetten alleen `revoked_at`. Hulpfuncties `website_key` en `website_canonical` zijn voor niemand direct uitvoerbaar. |
+| Sleutelbeheer door leden | `intake_keys`: leden lezen alle kolommen **behalve** `key_hash`, voegen alleen `workspace_id, label, key_prefix, key_hash` in en zetten alleen `revoked_at`. Hulpfuncties `website_key` en `website_canonical` zijn voor niemand direct uitvoerbaar. |
 | Strikt contract, ook in de RPC | De RPC weigert onbekende velden (item en `contact`), controleert JSON-types (tekst is een string, `whatsapp` een boolean, `contact` een object), telefoon ≤ 40 tekens en een geldige kalenderdatum. Foutdetails noemen alleen veldnamen uit het contract en vaste foutteksten; onbekende veldnamen en waarden worden nooit teruggekaatst. |
 | Importsemantiek | Hetzelfde telefoonnormalisatie (`normalize_phone`), dezelfde advisory-lock als de Excel-import (`import_prospects:<werkruimte>`) en één transactie per verzoek. Een dubbel wordt overgeslagen, nooit overschreven. Bestaande deals en taken blijven onaangeroerd. |
 | Daglimiet | Maximaal **10 nieuwe intake-prospects per kalenderdag in America/Paramaribo** per werkruimte. Gelijktijdige verzoeken worden door de lock na elkaar afgehandeld, dus de limiet geldt ook dan. Handmatige invoer en Excel-import tellen niet mee. |
 
-> Supabase Security Advisor meldt mogelijk dat `anon` een `SECURITY DEFINER`-functie mag uitvoeren. Dat is hier bewust zo:
-> zonder geldige sleutel faalt de functie meteen met `28000`, en ze valideert alle invoer zelf opnieuw.
 
 ## Request
 
@@ -96,9 +98,21 @@ Noodgeval in SQL (Supabase SQL-editor):
 update public.intake_keys set revoked_at = now() where revoked_at is null;
 ```
 
-## Activeren
+## Deployvolgorde
 
-1. Pas migratie `supabase/migrations/20261212120000_prospect_intake.sql` toe.
-2. Deploy main naar Vercel. Er zijn geen nieuwe env-variabelen nodig: de route gebruikt de bestaande `NEXT_PUBLIC_SUPABASE_URL` en `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Maak de sleutel aan zoals hierboven en zet hem als Network Secret (aanbevolen) in de aparte Claude-omgeving van de taak.
-4. Stel de geplande taak in volgens [claude-schedule-prospecting.md](claude-schedule-prospecting.md).
+1. **Migratie** `supabase/migrations/20261212120000_prospect_intake.sql` toepassen. Tot de Edge Function draait, kan er niets via intake binnenkomen: de RPC is alleen voor `service_role`.
+2. **Edge Function** in hetzelfde Supabase-project deployen, met alleen deze twee bestanden:
+   - `supabase/functions/prospect-intake/index.ts`
+   - `supabase/functions/prospect-intake/handler.ts`
+
+   ```bash
+   supabase functions deploy prospect-intake --no-verify-jwt --project-ref <project-ref>
+   ```
+
+   Je stelt geen secrets in: `SUPABASE_URL` en `SUPABASE_SECRET_KEYS` / `SUPABASE_SERVICE_ROLE_KEY` zijn in Supabase ingebouwd. Controleer daarna in het dashboard dat **Verify JWT** voor deze functie uit staat; die instelling geldt alleen voor deze functie.
+3. **Controle zonder sleutel:** `POST https://<project-ref>.supabase.co/functions/v1/prospect-intake` zonder `Authorization` moet `401 {"ok":false,"fout":"niet_geautoriseerd"}` geven.
+4. **Vercel** (main) deployen. Er zijn geen nieuwe env-variabelen nodig. `/api/prospect-intake` roept de Edge Function aan op `${NEXT_PUBLIC_SUPABASE_URL}/functions/v1/prospect-intake` en stuurt alleen het `bpi_`-token mee.
+5. **Sleutel** aanmaken in Koppelingen en als Network Secret (aanbevolen) in de aparte Claude-omgeving van de taak zetten.
+6. **Geplande taak** instellen volgens [claude-schedule-prospecting.md](claude-schedule-prospecting.md).
+
+Terugdraaien zonder datawijziging: trek de sleutel in (Koppelingen), of verwijder de Edge Function. Daarna geeft `/api/prospect-intake` 401 of 500, en de RPC blijft onbereikbaar voor anon en authenticated.

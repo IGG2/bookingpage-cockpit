@@ -14,6 +14,7 @@ const unauthorized = () => json(401, { ok: false, fout: "niet_geautoriseerd" }, 
 /**
  * Alleen toevoegen: nieuwe prospects in de pipeline onder Nieuw, voor de werkruimte van de sleutel.
  * Geeft uitsluitend tellingen terug; nooit bestaande contactgegevens. Contract: docs/prospect-intake.md.
+ * Vaste ingang; productie stuurt door naar de Supabase Edge Function prospect-intake (zie runIntake).
  */
 export async function POST(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
