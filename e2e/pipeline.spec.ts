@@ -37,3 +37,11 @@ test("deal zonder volgende stap staat rood", async ({ page, request }) => {
   await page.goto("/pipeline");
   await expect(page.getByTestId("kolom-benaderd").getByText("Geen volgende stap")).toHaveClass(/text-danger/);
 });
+
+test("bord schuift binnen de pagina, menu blijft heel", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto("/pipeline");
+  await expect(page.getByTestId("kolom-nieuw")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1400);
+});

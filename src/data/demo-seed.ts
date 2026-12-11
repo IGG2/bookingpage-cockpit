@@ -38,7 +38,7 @@ export async function seedDemo(repo: MemoryRepo) {
   await repo.insert("subscriptions", { project_id: pKev.id, plan: "Hosting + onderhoud", amount_cents: 2500, currency: "USD", start_date: d(5) });
   await repo.insert("fx_rates", { date: d(-1), usd_to_srd: 36.5 });
 
-  await repo.insert("goals", { title: "Omzet", target: 1500000, current: 0, deadline: d(20), created_at: ts(-10) });
+  await repo.insert("goals", { title: "Omzet", target: 15000, current: 0, deadline: d(20), created_at: ts(-10) });
   await repo.insert("goals", { title: "Nieuwe klanten dit kwartaal", target: 12, current: 2, deadline: d(80), created_at: ts(-10) });
   await repo.insert("goals", { title: "Volgers Instagram", target: 1000, current: 340, deadline: d(110), created_at: ts(-30) });
   await repo.insert("notes", { body: "Idee: pakket 'Klantcockpit' aanbieden aan salons met 3+ medewerkers." });

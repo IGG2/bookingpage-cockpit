@@ -16,7 +16,7 @@ export function Nav() {
   return (
     <nav aria-label="Hoofdmenu"
       className="fixed bottom-0 inset-x-0 z-20 bg-card border-t border-line flex justify-around py-2
-                 md:static md:flex-col md:justify-start md:gap-1 md:w-52 md:min-h-dvh md:border-t-0 md:border-r md:p-4">
+                 md:static md:shrink-0 md:flex-col md:justify-start md:gap-1 md:w-52 md:min-h-dvh md:border-t-0 md:border-r md:p-4">
       <div className="hidden md:flex items-center gap-2 mb-6 px-2">
         <span className="grid place-items-center size-8 rounded-lg bg-navy text-gold font-bold">b</span>
         <div><div className="text-sm font-semibold">Cockpit</div><div className="text-xs text-muted">bookingpage.sr</div></div>

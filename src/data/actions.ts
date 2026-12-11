@@ -70,3 +70,7 @@ export async function setRoutineAction(date: string, isDone: boolean) {
   await (await getRepo()).setRoutine(date, isDone);
   done();
 }
+export async function setGoalCurrentAction(id: string, current: number) {
+  await (await getRepo()).update("goals", id, { current: Math.max(0, Math.round(current)) });
+  done();
+}
