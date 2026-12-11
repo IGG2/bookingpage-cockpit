@@ -6,7 +6,7 @@ export async function middleware(req: NextRequest) {
   const demo = process.env.COCKPIT_DEMO === "1";
   let res = NextResponse.next({ request: req });
   let hasUser = false;
-  if (!demo) {
+  if (!demo && req.nextUrl.pathname !== "/api/prospect-intake") {
     const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
       cookies: {
         getAll: () => req.cookies.getAll(),

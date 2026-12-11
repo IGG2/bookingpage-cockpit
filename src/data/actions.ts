@@ -5,6 +5,7 @@ import { localDay } from "@/lib/today";
 import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
 import { DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
+import { newIntakeToken } from "./intake";
 import { readProspectFile } from "./prospect-file";
 import * as svc from "./service";
 import { z } from "zod";
@@ -142,5 +143,21 @@ export async function setRoutineAction(date: string, isDone: boolean) {
 }
 export async function setGoalCurrentAction(id: string, current: number) {
   await (await getRepo()).update("goals", id, { current: Math.max(0, Math.round(current)) });
+  done();
+}
+
+/**
+ * Nieuwe intakesleutel voor de geplande Claude-taak. De vorige actieve sleutel wordt ingetrokken.
+ * De sleutel zelf wordt alleen nu teruggegeven (eenmalig tonen); Cockpit bewaart alleen de hash.
+ */
+export async function createIntakeKeyAction(label?: string) {
+  const name = z.string().trim().min(1).max(60).catch("Claude-prospecting").parse(label ?? "Claude-prospecting");
+  const k = newIntakeToken();
+  await (await getRepo()).createIntakeKey({ hash: k.hash, prefix: k.prefix, label: name });
+  done();
+  return { token: k.token, prefix: k.prefix };
+}
+export async function revokeIntakeKeyAction(id: string) {
+  await (await getRepo()).revokeIntakeKey(z.string().min(1).parse(id));
   done();
 }

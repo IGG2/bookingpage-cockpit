@@ -66,6 +66,10 @@ export async function getDashboardData(repo: Repo) {
         ...d, contact_name: c?.name ?? "Onbekend", last_touch_at: lastOut.get(d.contact_id) ?? null,
         contact_phone_e164: c?.phone_e164 ?? normalizePhone(c?.phone), contact_priority: c?.priority ?? null,
         contact_pitch: c?.pitch ?? null, contact_phase: c?.source_phase ?? null,
+        contact_email: c?.email ?? null, contact_whatsapp_ok: c?.whatsapp_ok ?? null,
+        contact_instagram: c?.instagram ?? null, contact_website: c?.website ?? null,
+        contact_source_url: c?.source_url ?? null, contact_source_checked_on: c?.source_checked_on ?? null,
+        contact_origin: c?.origin ?? null, contact_location: c?.location ?? null,
       };
     }),
     touchpoints, projects, payments, subs, rates, goals, notes, routine, touchpointCount: touchpoints.length,

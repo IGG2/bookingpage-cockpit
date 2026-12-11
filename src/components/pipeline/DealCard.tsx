@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { formatMoney, parseAmount } from "@/lib/money";
-import { WhatsAppPanel } from "./WhatsAppPanel";
+import { ContactPlan } from "./ContactPlan";
 import { CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
@@ -52,7 +52,7 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
         {DEAL_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
       </select>
       {deal.contact_pitch && <p className="text-xs text-muted" title="Aanhaakpunt (intern)">💡 {deal.contact_pitch}</p>}
-      <WhatsAppPanel deal={deal} />
+      {open ? <ContactPlan deal={deal} /> : null}
       {edit && (
         <form action={save} className="space-y-2 border-t border-line pt-2">
           <div className="grid grid-cols-3 gap-2">

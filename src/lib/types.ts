@@ -35,6 +35,9 @@ export type Contact = {
   /** Bronvelden uit de prospectlijst; een herimport vult alleen lege velden aan. */
   source_id: string | null; priority: "A" | "B" | "C" | "D" | "X" | null; pitch: string | null;
   source_status: string | null; source_phase: string | null; source_note: string | null; location: string | null;
+  /** Publieke kanalen en bron (prospect-intake). whatsapp_ok: false = nummer is niet als WhatsApp getoond. */
+  website: string | null; whatsapp_ok: boolean | null; source_url: string | null; source_checked_on: string | null;
+  origin: "intake" | null;
 };
 export type Deal = {
   id: string; contact_id: string; service: ServiceType | null; value_cents: number; currency: Currency;
@@ -42,6 +45,8 @@ export type Deal = {
   expected_close: string | null; created_at: string;
   /** Moment waarop de deal naar 'gewonnen' ging (null als niet gewonnen). */
   won_at: string | null;
+  /** Door de gebruiker gekozen contactkanaal en instructie voor de volgende stap. */
+  outreach_channel: Channel | null; outreach_note: string | null;
 };
 export type Touchpoint = {
   id: string; contact_id: string; channel: Channel; direction: "in" | "uit"; note: string | null;

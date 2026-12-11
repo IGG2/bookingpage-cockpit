@@ -1,10 +1,12 @@
 import type { RoutineCheck } from "@/lib/types";
+import { hostOf, igHandle, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
-import type { ImportedProspect, ImportedTask, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import { localDay } from "@/lib/today";
+import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
-  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null },
-  deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null },
+  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null },
+  deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null, outreach_channel: null, outreach_note: null },
   touchpoints: { note: null, replied: false },
   projects: { deal_id: null, type: null, stage: "intake", deadline: null, github_repo: null, vercel_project: null, live_url: null },
   payments: { project_id: null },
@@ -16,8 +18,9 @@ const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
 };
 const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", touchpoints: "at" };
 
-type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[] };
-export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [] });
+type StoredKey = IntakeKeyInfo & { key_hash: string };
+type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[] };
+export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [] });
 
 /** In-memory opslag voor demo-modus en tests. */
 export class MemoryRepo implements Repo {
@@ -137,6 +140,63 @@ export class MemoryRepo implements Repo {
     this.store.contacts.push(...newContacts);
     this.store.deals.push(...newDeals);
     return { inserted: newContacts.length, existing };
+  }
+
+  async listIntakeKeys(): Promise<IntakeKeyInfo[]> {
+    return this.store.intake_keys.map(({ key_hash, ...k }) => { void key_hash; return { ...k }; }).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async createIntakeKey(key: { hash: string; prefix: string; label: string }) {
+    const now = new Date().toISOString();
+    for (const k of this.store.intake_keys) if (!k.revoked_at) k.revoked_at = now;
+    this.store.intake_keys.push({ id: crypto.randomUUID(), label: key.label, key_prefix: key.prefix, key_hash: key.hash, created_at: now, revoked_at: null, last_used_at: null });
+  }
+
+  async revokeIntakeKey(id: string) {
+    const k = this.store.intake_keys.find((x) => x.id === id);
+    if (k && !k.revoked_at) k.revoked_at = new Date().toISOString();
+  }
+
+  /**
+   * Demo/test-versie van de RPC intake_prospects: zelfde regels (sleutel, dubbel, daglimiet, fase Nieuw).
+   * Synchroon na de sleutelcontrole, dus gelijktijdige verzoeken kunnen elkaar niet inhalen.
+   */
+  intakeByHash(hash: string, items: IntakeItemIn[], now = new Date()): IntakeResult | "unauthorized" | "invalid_batch" {
+    const key = this.store.intake_keys.find((k) => k.key_hash === hash && !k.revoked_at);
+    if (!key) return "unauthorized";
+    if (items.length < 1 || items.length > INTAKE_DAILY_LIMIT) return "invalid_batch";
+    const today = localDay(now);
+    const used = this.store.contacts.filter((c) => c.origin === "intake" && localDay(new Date(c.created_at)) === today).length;
+    let nieuw = 0, dubbel = 0, limiet = 0;
+    for (const it of items) {
+      const e164 = normalizePhone(it.contact.phone);
+      const email = it.contact.email?.trim().toLowerCase() ?? null;
+      const ig = igHandle(it.contact.instagram);
+      const host = hostOf(it.contact.website);
+      const name = it.company.trim().toLowerCase();
+      const dup = this.store.contacts.some((x) =>
+        (e164 && x.phone_e164 === e164) || (email && x.email?.trim().toLowerCase() === email) || (ig && igHandle(x.instagram) === ig)
+        || (host && hostOf(x.website) === host) || x.name.trim().toLowerCase() === name);
+      if (dup) { dubbel++; continue; }
+      if (used + nieuw >= INTAKE_DAILY_LIMIT) { limiet++; continue; }
+      const phone = it.contact.phone?.trim() || null;
+      const wa = phone ? it.contact.whatsapp ?? false : null;
+      const ts = now.toISOString();
+      const c: Tables["contacts"] = {
+        ...(DEFAULTS.contacts as Tables["contacts"]), id: crypto.randomUUID(), created_at: ts, name: it.company.trim(), industry: it.industry?.trim() || null,
+        location: it.location.trim(), phone, phone_e164: e164, whatsapp_ok: wa, email, instagram: ig, website: it.contact.website?.trim() || null,
+        source_channel: wa ? "whatsapp" : email ? "mail" : phone ? "telefoon" : ig ? "instagram" : null,
+        source_url: it.source_url.trim(), source_checked_on: it.source_checked_on, pitch: it.fit_reason.trim(), source_status: "Claude-intake", origin: "intake",
+      };
+      this.store.contacts.push(c);
+      this.store.deals.push({
+        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: ts, contact_id: c.id, stage: "nieuw",
+        service: it.service_fit, next_action: "Kanaal en aanpak kiezen", next_action_date: today,
+      });
+      nieuw++;
+    }
+    key.last_used_at = now.toISOString();
+    return { dag: today, ontvangen: items.length, nieuw, dubbel, limiet, resterend_vandaag: Math.max(0, INTAKE_DAILY_LIMIT - used - nieuw) };
   }
 
   async listRoutine() { return structuredClone(this.store.routine); }
