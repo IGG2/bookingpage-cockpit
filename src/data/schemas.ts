@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CHANNELS, CURRENCIES, DEAL_STAGES, PROJECT_STAGES, SERVICE_TYPES } from "@/lib/types";
+import { CHANNELS, CURRENCIES, DEAL_STAGES, PROJECT_STAGES, SERVICE_TYPES, TASK_PRIORITIES, TASK_STATUSES, TASK_WORKSTREAMS } from "@/lib/types";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als JJJJ-MM-DD");
 const cents = z.number().int().nonnegative();
@@ -37,5 +37,25 @@ export const FxRateInput = z.object({ date: day, usd_to_srd: z.number().positive
 export const GoalInput = z.object({ title: text, target: z.number().int().positive(), current: z.number().int().nonnegative().optional(), deadline: day });
 export const NoteInput = z.object({ body: text, contact_id: z.string().nullable().optional() });
 
+export const TaskStatusInput = z.enum(TASK_STATUSES);
+export const TaskInput = z.object({
+  title: text.max(160),
+  workstream: z.enum(TASK_WORKSTREAMS),
+  status: TaskStatusInput.default("te_doen"),
+  priority: z.enum(TASK_PRIORITIES).default("normaal"),
+  project_id: z.uuid().nullable().default(null),
+  due_date: z.iso.date().nullable().default(null),
+  next_step: z.string().trim().max(500).nullable().default(null).transform((value) => value || null),
+  source_url: z.string().trim().max(2000).pipe(z.url({ protocol: /^https?$/ })).nullable().default(null),
+});
+
+export const TaskImportInput = z.object({
+  version: z.literal(1),
+  tasks: z.array(TaskInput.omit({ project_id: true }).extend({
+    import_key: z.string().regex(/^[a-z0-9][a-z0-9/_-]{0,119}$/),
+  })).min(1).max(200),
+});
+
 export type QuickAddLead = z.input<typeof QuickAddLeadInput>;
 export type TouchpointIn = z.input<typeof TouchpointInput>;
+export type TaskIn = z.input<typeof TaskInput>;

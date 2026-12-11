@@ -31,6 +31,14 @@ export async function seedDemo(repo: MemoryRepo) {
   const pKev = await repo.insert("projects", { deal_id: won.id, name: "Barber Kev", type: "booking", stage: "bouw", deadline: d(4), github_repo: "vercel/next.js" });
   const pMama = await repo.insert("projects", { name: "Mama's Roti Shop", type: "bestel", stage: "live", live_url: "https://example.com" });
 
+  await repo.insert("tasks", { title: "Mobiele boekingsflow testen", project_id: pKev.id, workstream: "klantwerk", status: "bezig", priority: "hoog", due_date: d(0), next_step: "Boek een testsessie op een smal scherm en controleer de bevestiging." });
+  await repo.insert("tasks", { title: "Behandelingen en tarieven invoeren", project_id: pKev.id, workstream: "klantwerk", status: "afgerond", due_date: d(-3) });
+  await repo.insert("tasks", { title: "Portfolio-demo bijwerken", workstream: "demos", status: "wacht_op_feedback", due_date: d(4), next_step: "Verwerk de opmerkingen over de fotogalerij." });
+  await repo.insert("tasks", { title: "Herinneringen testen", workstream: "platform", status: "geblokkeerd", priority: "hoog", next_step: "Wacht op verificatie van de testafzender." });
+  await repo.insert("tasks", { title: "Nieuwe salons opvolgen", workstream: "sales", status: "te_doen", due_date: d(-1), next_step: "Werk de reacties op de eerder verstuurde demo’s bij." });
+  await repo.insert("tasks", { title: "Weekcontent voorbereiden", workstream: "marketing", status: "te_doen", due_date: d(5) });
+  await repo.insert("tasks", { title: "Meldingen controleren", workstream: "beheer", status: "afgerond" });
+
   await repo.insert("payments", { project_id: pKev.id, amount_cents: 20000, currency: "USD", type: "aanbetaling", status: "ontvangen", date: d(-10) });
   await repo.insert("payments", { project_id: pKev.id, amount_cents: 20000, currency: "USD", type: "eindbetaling", status: "verwacht", date: d(6) });
   await repo.insert("payments", { project_id: pMama.id, amount_cents: 500000, currency: "SRD", type: "eindbetaling", status: "ontvangen", date: d(-8) });

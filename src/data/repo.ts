@@ -1,11 +1,12 @@
-import type { Contact, Deal, FxRate, Goal, Note, Payment, Project, RoutineCheck, Subscription, Touchpoint } from "@/lib/types";
+import type { Contact, Deal, FxRate, Goal, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
   contacts: Contact; deals: Deal; touchpoints: Touchpoint; projects: Project; payments: Payment;
-  subscriptions: Subscription; fx_rates: FxRate & { id: string }; goals: Goal; notes: Note;
+  subscriptions: Subscription; fx_rates: FxRate & { id: string }; goals: Goal; notes: Note; tasks: Task;
 };
 export type Table = keyof Tables;
 export type NewRow<T extends Table> = Omit<Partial<Tables[T]>, "id">;
+export type ImportedTask = Pick<Task, "title" | "workstream" | "status" | "priority" | "due_date" | "next_step" | "source_url"> & { import_key: string };
 
 /** Opslag-interface; zelfde contract voor Supabase en de in-memory demo. */
 export interface Repo {
@@ -13,6 +14,7 @@ export interface Repo {
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
+  importTasks(tasks: ImportedTask[]): Promise<number>;
   listRoutine(): Promise<RoutineCheck[]>;
   setRoutine(date: string, done: boolean): Promise<void>;
 }

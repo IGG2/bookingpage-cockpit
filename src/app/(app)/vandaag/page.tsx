@@ -10,7 +10,9 @@ import { realizedIncome } from "@/lib/forecast";
 import { latestRate } from "@/lib/money";
 import { mrr } from "@/lib/mrr";
 import { funnel, goalProgress } from "@/lib/funnel";
+import { sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay, todayItems } from "@/lib/today";
+import { TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +22,15 @@ export default async function VandaagPage() {
   const now = new Date();
   const today = localDay(now);
   const todayDate = parseISO(today);
-  const data = await getDashboardData(await getRepo());
+  const repo = await getRepo();
+  const [data, tasks] = await Promise.all([getDashboardData(repo), repo.list("tasks")]);
   const rate = latestRate(data.rates, now);
 
   const items = todayItems(data.deals, data.projects, now);
+  const stats = taskStats(tasks, today);
+  const attention = sortTasks(tasks.filter((task) => task.status !== "afgerond" && (
+    task.status === "geblokkeerd" || (task.due_date !== null && task.due_date <= today)
+  )), today);
   const month = monthPeriods(now, 0, 0)[0];
   const realized = realizedIncome(data.payments, month.period, "SRD", rate);
   const monthlyRecurring = mrr(data.subs, now, "SRD", rate);
@@ -110,6 +117,28 @@ export default async function VandaagPage() {
             ))}
           </div>
           <p className="mt-2 text-center text-xs text-muted">interacties › gesprek › offerte › gewonnen</p>
+        </section>
+
+        <section className="card md:col-span-2" data-testid="kaart-opdrachten">
+          <h2 className="card-title">Opdrachten <Link href={tasksHref()} className="text-sm font-normal text-navy underline">Naar opdrachten</Link></h2>
+          <p className="text-sm text-muted">{stats.open} open · {stats.overdue} te laat · {stats.blocked} geblokkeerd</p>
+          {attention.length > 0 ? (
+            <ul className="mt-2 divide-y divide-line">
+              {attention.slice(0, 3).map((task) => (
+                <li key={task.id}>
+                  <Link href={tasksHref({}, task.id)} className="block rounded-lg px-1 py-2 hover:bg-bg">
+                    <span className="block break-words text-sm font-medium">{task.title}</span>
+                    <span className="block text-xs text-muted">
+                      <span className={taskIsOverdue(task, today) || task.status === "geblokkeerd" ? "text-red-800" : "text-navy"}>
+                        {taskIsOverdue(task, today) ? "Te laat" : task.due_date === today ? "Vandaag" : TASK_STATUS_LABELS[task.status]}
+                      </span>
+                      {" · "}{TASK_WORKSTREAM_LABELS[task.workstream]}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-sm text-muted">Geen verlopen, geblokkeerde of vandaag geplande opdrachten.</p>}
         </section>
 
         {/* Doelen */}

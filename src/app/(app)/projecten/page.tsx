@@ -1,16 +1,27 @@
+import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { getRepo } from "@/data";
 import { AddProject, EditProject, StageSelect } from "@/components/projects/ProjectControls";
 import { ProjectStatus } from "@/components/projects/ProjectStatus";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { tasksHref } from "@/lib/tasks";
 import { localDay } from "@/lib/today";
 import { PROJECT_STAGE_LABELS, PROJECT_STAGES, SERVICE_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProjectenPage() {
-  const projects = await (await getRepo()).list("projects");
+  const repo = await getRepo();
+  const [projects, tasks] = await Promise.all([repo.list("projects"), repo.list("tasks")]);
   const today = localDay(new Date());
+  const taskProgress = new Map<string, { total: number; done: number }>();
+  for (const task of tasks) {
+    if (!task.project_id) continue;
+    const progress = taskProgress.get(task.project_id) ?? { total: 0, done: 0 };
+    progress.total++;
+    if (task.status === "afgerond") progress.done++;
+    taskProgress.set(task.project_id, progress);
+  }
 
   return (
     <div className="space-y-4">
@@ -29,6 +40,7 @@ export default async function ProjectenPage() {
                   {col.map((p) => {
                     const days = p.deadline ? differenceInCalendarDays(parseISO(p.deadline), parseISO(today)) : null;
                     const urgent = days !== null && days < 3 && stage !== "live" && stage !== "onderhoud";
+                    const progress = taskProgress.get(p.id);
                     return (
                       <article key={p.id} className="card p-3 text-sm space-y-2">
                         <div className="font-medium">{p.name}</div>
@@ -38,6 +50,9 @@ export default async function ProjectenPage() {
                         </div>
                         <ProjectStatus repo={p.github_repo} vercel={p.vercel_project} />
                         {p.live_url && <a href={p.live_url} target="_blank" className="text-xs underline">Live bekijken</a>}
+                        <Link href={tasksHref({ project: p.id })} className="block text-xs text-navy underline">
+                          {progress ? `${progress.done} van ${progress.total} opdrachten afgerond` : "Opdrachten bekijken"}
+                        </Link>
                         <StageSelect id={p.id} name={p.name} stage={p.stage} />
                         <EditProject p={p} />
                       </article>
