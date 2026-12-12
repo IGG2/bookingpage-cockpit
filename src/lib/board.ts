@@ -10,18 +10,18 @@ export const TAB_LABELS: Record<BoardTab, string> = {
 
 /** Kleurcode per fase/weergave (rand van kaart, kolomkop en tab). */
 export const TAB_COLORS: Record<Exclude<BoardTab, "bord">, { dot: string; border: string; soft: string }> = {
-  nieuw: { dot: "bg-sky-500", border: "border-l-sky-500", soft: "bg-sky-50" },
-  prospect: { dot: "bg-slate-500", border: "border-l-slate-400", soft: "bg-slate-50" },
-  benaderd: { dot: "bg-indigo-500", border: "border-l-indigo-500", soft: "bg-indigo-50" },
-  wacht: { dot: "bg-amber-500", border: "border-l-amber-500", soft: "bg-amber-50" },
-  gesprek: { dot: "bg-violet-500", border: "border-l-violet-500", soft: "bg-violet-50" },
-  demo: { dot: "bg-teal-500", border: "border-l-teal-500", soft: "bg-teal-50" },
-  offerte: { dot: "bg-orange-500", border: "border-l-orange-500", soft: "bg-orange-50" },
-  saldo: { dot: "bg-yellow-500", border: "border-l-yellow-500", soft: "bg-yellow-50" },
-  gewonnen: { dot: "bg-emerald-600", border: "border-l-emerald-600", soft: "bg-emerald-50" },
-  verloren: { dot: "bg-zinc-400", border: "border-l-zinc-400", soft: "bg-zinc-50" },
+  nieuw: { dot: "bg-sys-blue", border: "border-sys-blue", soft: "bg-sys-blue/[0.06]" },
+  prospect: { dot: "bg-sys-gray", border: "border-sys-gray", soft: "bg-sys-gray/[0.07]" },
+  benaderd: { dot: "bg-sys-indigo", border: "border-sys-indigo", soft: "bg-sys-indigo/[0.06]" },
+  wacht: { dot: "bg-sys-orange", border: "border-sys-orange", soft: "bg-sys-orange/[0.07]" },
+  gesprek: { dot: "bg-sys-pink", border: "border-sys-pink", soft: "bg-sys-pink/[0.05]" },
+  demo: { dot: "bg-sys-teal", border: "border-sys-teal", soft: "bg-sys-teal/[0.07]" },
+  offerte: { dot: "bg-sys-yellow", border: "border-sys-yellow", soft: "bg-sys-yellow/[0.09]" },
+  saldo: { dot: "bg-sys-orange", border: "border-sys-orange", soft: "bg-sys-orange/[0.07]" },
+  gewonnen: { dot: "bg-sys-green", border: "border-sys-green", soft: "bg-sys-green/[0.07]" },
+  verloren: { dot: "bg-black/25", border: "border-black/25", soft: "bg-black/[0.035]" },
 };
-export const WAIT_COLORS = { wacht: "bg-amber-100! text-amber-900!", herinnering: "bg-orange-200! text-orange-900!", te_laat: "bg-red-600! text-white!" } as const;
+export const WAIT_COLORS = { wacht: "bg-sys-orange/15! text-[#9a5300]!", herinnering: "bg-sys-orange/30! text-[#8a3f00]!", te_laat: "bg-danger! text-white!" } as const;
 
 export type BoardDeal = {
   stage: DealStage; wait: WaitState | null; outstanding_cents: number; received_cents: number;

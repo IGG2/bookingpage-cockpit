@@ -18,7 +18,7 @@ export default async function KoppelingenPage() {
   const openAi = openAiEnabled(isDemo() ? null : await getWorkspaceId());
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Koppelingen</h1>
+      <h1 className="large-title">Koppelingen</h1>
       <div className="grid md:grid-cols-2 gap-3">
         {ITEMS.map((i) => {
           const on = !!process.env[i.env];

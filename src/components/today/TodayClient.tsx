@@ -13,11 +13,11 @@ export function WeekRhythm({ week, today, done }: { week: string[]; today: strin
         const on = set.has(day), isToday = day === today, future = day > today;
         return (
           <div key={day} className="flex flex-col items-center gap-1 text-xs text-muted">
-            <span className={isToday ? "text-gold font-semibold" : ""}>{DAYS[i]}</span>
+            <span className={isToday ? "text-[#ff3b30] font-semibold" : ""}>{DAYS[i]}</span>
             <button disabled={future} aria-pressed={on} aria-label={isToday ? "Vandaag afvinken" : `${DAYS[i]} afvinken`}
               onClick={() => start(async () => { toggle(day); await setRoutineAction(day, !on); })}
               className={`size-8 rounded-full grid place-items-center text-sm transition
-                ${on ? "bg-navy text-white" : "bg-bg"} ${isToday ? "ring-2 ring-gold" : ""} ${future ? "opacity-40" : "hover:ring-2 hover:ring-navy/30"}`}>
+                ${on ? "bg-accent text-white" : "bg-fill"} ${isToday ? "ring-2 ring-[#ff3b30]/70 ring-offset-2" : ""} ${future ? "opacity-40" : "hover:ring-2 hover:ring-accent/30"}`}>
               {on ? "✓" : day.slice(8)}
             </button>
           </div>
@@ -47,10 +47,10 @@ export function AddGoal({ defaultDeadline }: { defaultDeadline: string }) {
   const [pending, start] = useTransition();
   return (
     <>
-      <button className="text-xs text-gold font-medium" onClick={() => setOpen(true)}>Doel toevoegen</button>
+      <button className="text-sm text-accent font-medium hover:underline" onClick={() => setOpen(true)}>Doel toevoegen</button>
       {open && (
-        <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
-          <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3"
+        <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[3px] grid items-end md:place-items-center p-0 md:p-6" onClick={() => setOpen(false)}>
+          <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none rounded-t-[22px] md:rounded-[22px] shadow-[0_20px_60px_rgb(0_0_0/0.18)] w-full md:max-w-md space-y-3"
             action={(fd) => start(async () => {
               const s = (k: string) => String(fd.get(k) ?? "");
               await createGoalAction({ title: s("title"), target: Number(s("target")), current: Number(s("current") || 0), deadline: s("deadline") });

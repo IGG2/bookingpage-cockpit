@@ -44,11 +44,11 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-navy">Opdrachten</h1>
+          <h1 className="large-title">Opdrachten</h1>
           {filters.project && (
             <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted">
               <span className="break-words">{projectName ?? "Project niet gevonden"}</span>
-              <Link href={tasksHref()} className="underline">Alle projecten</Link>
+              <Link href={tasksHref()} className="text-accent hover:underline">Alle projecten</Link>
             </p>
           )}
         </div>
@@ -109,7 +109,7 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
       <section aria-labelledby="opdrachten-lijst" className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-1">
           <h2 id="opdrachten-lijst" className="text-sm font-semibold text-navy">{visible.length} {visible.length === 1 ? "opdracht" : "opdrachten"}</h2>
-          {(filters.q || filters.status || filters.workstream) && <Link href={clearHref} className="text-sm text-muted underline">Filters wissen</Link>}
+          {(filters.q || filters.status || filters.workstream) && <Link href={clearHref} className="text-sm text-accent hover:underline">Filters wissen</Link>}
         </div>
         {visible.length === 0 ? <EmptyState title={scoped.length ? "Geen opdrachten gevonden" : "Nog geen opdrachten"} /> : (
           <ul className="space-y-2">
@@ -121,7 +121,7 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                       <span>{TASK_WORKSTREAM_LABELS[task.workstream]}</span>
-                      {project && <Link href={tasksHref({ project: task.project_id ?? undefined })} className="break-words underline">{project}</Link>}
+                      {project && <Link href={tasksHref({ project: task.project_id ?? undefined })} className="break-words text-accent hover:underline">{project}</Link>}
                       <span className={`pill ${statusStyles[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
                       {task.priority === "hoog" && <span className="pill bg-gold-soft! text-amber-900!">Hoge prioriteit</span>}
                     </div>
@@ -135,7 +135,7 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
                         </time>
                       )}
                       {task.priority === "laag" && <span>Lage prioriteit</span>}
-                      {task.source_url && <a href={task.source_url} target="_blank" rel="noopener noreferrer" className="underline">Bron openen <span aria-hidden>↗</span></a>}
+                      {task.source_url && <a href={task.source_url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Bron openen <span aria-hidden>↗</span></a>}
                     </div>
                   </div>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:w-64 sm:items-start">

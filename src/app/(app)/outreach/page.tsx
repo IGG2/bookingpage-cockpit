@@ -18,7 +18,7 @@ export default async function OutreachPage() {
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Outreach</h1>
+        <h1 className="large-title">Outreach</h1>
         <LogTouchpoint contacts={data.contacts.map((c) => ({ id: c.id, name: c.name }))} />
       </header>
       {data.contacts.length === 0 ? (

@@ -26,8 +26,8 @@ export function QuickAddLead({ label = "Lead toevoegen" }: { label?: string }) {
     <>
       <button className="btn-primary" onClick={() => setOpen(true)}>{label === "Lead toevoegen" && <span aria-hidden>+ </span>}{label}</button>
       {open && (
-        <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
-          <form action={submit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3">
+        <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[3px] grid items-end md:place-items-center p-0 md:p-6" onClick={() => setOpen(false)}>
+          <form action={submit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none rounded-t-[22px] md:rounded-[22px] shadow-[0_20px_60px_rgb(0_0_0/0.18)] w-full md:max-w-md space-y-3">
             <h2 className="font-semibold">Nieuwe lead</h2>
             <label className="block text-sm">Naam<input name="name" required autoFocus className="input mt-1" /></label>
             <label className="block text-sm">Telefoon<input name="phone" type="tel" className="input mt-1" placeholder="+597 …" /></label>

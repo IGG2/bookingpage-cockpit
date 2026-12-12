@@ -25,8 +25,8 @@ export function LogTouchpoint({ contacts, label = "Contactmoment loggen", defaul
     <>
       <button type="button" className={small ? "btn-ghost w-full" : "btn-primary"} onClick={() => setOpen(true)}>{label}</button>
       {open && (
-        <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
-          <form action={submit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3">
+        <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[3px] grid items-end md:place-items-center p-0 md:p-6" onClick={() => setOpen(false)}>
+          <form action={submit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none rounded-t-[22px] md:rounded-[22px] shadow-[0_20px_60px_rgb(0_0_0/0.18)] w-full md:max-w-md space-y-3">
             <h2 className="font-semibold">Contactmoment</h2>
             <label className="block text-sm">Contact
               <select name="contactId" className="input mt-1">{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>

@@ -40,15 +40,15 @@ export function ContactPlan({ deal }: { deal: D }) {
     <section className="space-y-2" data-testid="contactaanpak" aria-label={`Aanpak voor ${deal.contact_name}`}>
       {(source || site || deal.contact_location) && (
         <p className="text-xs text-muted flex flex-wrap gap-x-2">
-          {source && <a href={source} target="_blank" rel="noopener noreferrer nofollow" className="underline" data-testid="bron">Bron ↗</a>}
+          {source && <a href={source} target="_blank" rel="noopener noreferrer nofollow" className="text-accent hover:underline" data-testid="bron">Bron ↗</a>}
           {deal.contact_source_checked_on && <span>gecontroleerd {deal.contact_source_checked_on}</span>}
-          {site && <a href={site} target="_blank" rel="noopener noreferrer nofollow" className="underline">Website ↗</a>}
+          {site && <a href={site} target="_blank" rel="noopener noreferrer nofollow" className="text-accent hover:underline">Website ↗</a>}
           {deal.contact_location && <span>📍 {deal.contact_location}</span>}
         </p>
       )}
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>Kanaal: <strong data-testid="gekozen-kanaal">{PLAN_LABELS[current]}</strong>{!deal.outreach_channel && <span className="text-muted"> (voorstel)</span>}</span>
-        <button type="button" className="underline text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+        <button type="button" className="text-accent hover:underline" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
           {editing ? "Annuleren" : "Aanpak wijzigen"}
         </button>
       </div>
