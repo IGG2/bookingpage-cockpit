@@ -21,6 +21,23 @@ test("uitblijvende run: vóór 09.00 gepland, daarna gesignaleerd; zonder sleute
   expect(intakeHealth([], false, at("10:00"))).toEqual({ kind: "geen_sleutel", last: null });
 });
 
+test("een vroege intake verbergt een uitblijvende taak van 08.00 uur niet", () => {
+  const vroeg = run({ id: "vroeg", at: at("07:07").toISOString() });
+  expect(intakeHealth([vroeg], true, at("08:30"))).toMatchObject({ kind: "gepland", last: { id: "vroeg" } });
+  expect(intakeHealth([vroeg], true, at("09:00"))).toMatchObject({ kind: "uitgebleven", last: { id: "vroeg" } });
+  expect(intakeHealth([vroeg, run()], true, at("09:00"))).toMatchObject({ kind: "ok", run: { id: "r1" } });
+});
+
+test("een ingetrokken sleutel wordt zichtbaar na een geslaagde intake van vandaag", () => {
+  expect(intakeHealth([run()], false, at("10:00"))).toMatchObject({ kind: "geen_sleutel", last: { id: "r1" } });
+});
+
+test("een aanlevering zonder verslag telt niet als de geplande intake", () => {
+  const zonderVerslag = run({ id: "los", at: at("08:20").toISOString(), met_verslag: false });
+  expect(intakeHealth([zonderVerslag], true, at("09:00"))).toMatchObject({ kind: "uitgebleven", last: { id: "los" } });
+  expect(intakeHealth([zonderVerslag, run()], true, at("09:00"))).toMatchObject({ kind: "ok", run: { id: "r1" } });
+});
+
 test("signalen: bronproblemen, daglimiet en run zonder verslag", () => {
   expect(runSignals(run({ bronproblemen: [{ bron: "gids.example", reden: "niet_bereikbaar" }], limiet: 2, met_verslag: false })))
     .toEqual(["1 bronprobleem", "2 boven de daglimiet", "zonder verslag"]);

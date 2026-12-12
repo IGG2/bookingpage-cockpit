@@ -10,7 +10,7 @@ Gebruik een **aparte Claude-omgeving** alleen voor deze taak, zodat de sleutel e
 
 | Instelling | Waarde |
 |---|---|
-| Schema | dagelijks 08:00 America/Paramaribo (cron `CRON_TZ=America/Paramaribo 0 8 * * *`; een paar minuten eerder mag, om de drukte op het hele uur te ontlopen) |
+| Schema | dagelijks 08:00 America/Paramaribo (cron `CRON_TZ=America/Paramaribo 0 8 * * *`). Cockpit verwacht om 09.00 uur een intakeverslag van die dag vanaf 08.00 uur. |
 | Nieuwe sessie per run | ja |
 | Sleutel (**aanbevolen**) | **Network Secret** op host `bookingpage-cockpit.vercel.app`, header `Authorization`, prefix `Bearer`, waarde = de sleutel uit Koppelingen. De proxy voegt de header zelf toe aan verzoeken naar alleen die host. De instructie bevat dan geen sleutel en geen variabele, en de sessie kan de sleutel niet lezen. |
 | Sleutel (alternatief) | geheime omgevingsvariabele `COCKPIT_PROSPECT_INTAKE_TOKEN`; zie de variant onderaan |
@@ -65,13 +65,19 @@ Betrouwbaarheid:
 - Verzin nooit gegevens. Twijfel = overslaan.
 
 Aanleveren (één keer per dag, alle prospects in één batch van 0–10, altijd met verslag):
-- Bouw de JSON volgens het contract in docs/prospect-intake.md: company, location (wijk/district), service_fit,
-  fit_reason (concreet wat je zag, 10–500 tekens, Nederlands), source_url (de primaire bron, absolute https-URL),
-  source_checked_on (vandaag, YYYY-MM-DD, Paramaribo), contact (alleen openbare zakelijke gegevens).
+- Elk prospectobject bevat company (2–120 tekens), location (wijk of district, 2–200 tekens), service_fit (booking,
+  bestel, reservering, webshop of website), fit_reason (concreet wat je zag, 10–500 tekens in het Nederlands),
+  source_url (openbare primaire bron, absolute https-URL, maximaal 2000 tekens), source_checked_on (vandaag,
+  YYYY-MM-DD in Paramaribo) en contact. Het optionele veld industry is maximaal 80 tekens.
+- In contact gebruik je minimaal één van phone (tekst, maximaal 40 tekens), email, instagram (gebruikersnaam)
+  en website (absolute https-URL, maximaal 300 tekens). whatsapp is een optionele boolean voor het aangeleverde
+  telefoonnummer. Laat ontbrekende velden weg. Stuur geen null-waarden of onbekende velden.
 - De body is altijd de JSON-envelope {"prospects": [ ...0 tot 10 items... ], "verslag": {...}}, nooit een kale lijst.
-- Het verslag bevat altijd: focus (bron, wijk, branche zoals je ze vandaag gebruikte), overgeslagen (aantal kandidaten
-  dat je hebt afgewezen) en bronproblemen (max. 10, alleen domein of naam van de bron en een reden:
-  niet_bereikbaar, toegang_geweigerd, geen_resultaten, verouderd of anders). Geen contactgegevens in het verslag.
+- Gebruik voor verslag deze vorm: {"focus":{"bron":"…","wijk":"…","branche":"…"},"overgeslagen":0,"bronproblemen":[]}.
+  Schrijf de gekozen bron, wijken en subbranche als tekst van 2–120 tekens per veld. Gebruik voor overgeslagen een
+  geheel getal van 0–999. Neem maximaal 10 bronproblemen op als {"bron":"domein of bronnaam","reden":"…"}.
+  Gebruik voor reden alleen niet_bereikbaar, toegang_geweigerd, geen_resultaten, verouderd of anders. Laat
+  contactgegevens buiten het verslag.
 - Vond je vandaag niemand die aan alle eisen voldoet? Stuur dan toch de envelope met "prospects": [] en het verslag.
   Zo ziet Cockpit dat de run gedraaid heeft en waarom er niets bij kwam.
 - Schrijf de JSON naar prospects.json en verstuur hem met precies dit commando. Zet zelf GEEN Authorization-header:
