@@ -93,7 +93,7 @@ test.describe("overlap met Vandaag doen", () => {
     await page.goto("/vandaag");
     const kaart = page.getByTestId("kaart-vandaag");
     await expect(vandaagTitels(page)).toHaveText(["Deadline Barber Kev"]);
-    await expect(kaart.getByRole("heading")).toContainText("1 items");
+    await expect(kaart.getByRole("heading")).toContainText("1 item");
     for (const naam of ["Salon Glow", "Coach Ray Fit", "Nails by Joy"]) {
       await expect(page.getByTestId("dagbriefing").getByRole("link", { name: new RegExp(`${naam} opvolgen`) })).toHaveCount(1);
       await expect(kaart.getByText(`${naam} opvolgen`)).toHaveCount(0);
