@@ -4,7 +4,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { localDay } from "@/lib/today";
 import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
-import { DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
+import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
 import { newIntakeToken } from "./intake";
 import { readProspectFile } from "./prospect-file";
 import * as svc from "./service";
@@ -159,5 +159,14 @@ export async function createIntakeKeyAction(label?: string) {
 }
 export async function revokeIntakeKeyAction(id: string) {
   await (await getRepo()).revokeIntakeKey(z.string().min(1).parse(id));
+  done();
+}
+export async function updateContactSegmentAction(contactId: string, patch: z.input<typeof ContactSegmentPatch>) {
+  await (await getRepo()).update("contacts", contactId, ContactSegmentPatch.parse(patch));
+  done();
+}
+/** Betaling bij een deal vastleggen (bv. aanbetaling ontvangen); saldo volgt uit dealwaarde − ontvangen. */
+export async function recordDealPaymentAction(dealId: string, input: Omit<z.input<typeof PaymentInput>, "deal_id" | "project_id">) {
+  await (await getRepo()).insert("payments", PaymentInput.parse({ ...input, deal_id: dealId, project_id: null }));
   done();
 }

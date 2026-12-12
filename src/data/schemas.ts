@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CHANNELS, CURRENCIES, DEAL_STAGES, PROJECT_STAGES, SERVICE_TYPES, TASK_PRIORITIES, TASK_STATUSES, TASK_WORKSTREAMS } from "@/lib/types";
+import { BOOKING_SYSTEMS, CHANNELS, CURRENCIES, DEAL_STAGES, PROJECT_STAGES, SERVICE_TYPES, TASK_PRIORITIES, TASK_STATUSES, TASK_WORKSTREAMS } from "@/lib/types";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als JJJJ-MM-DD");
 const cents = z.number().int().nonnegative();
@@ -26,9 +26,13 @@ export const ProjectInput = z.object({
   live_url: optMatch(/^https?:\/\/\S+$/i, "URL moet met http(s):// beginnen"),
 });
 export const PaymentInput = z.object({
-  project_id: z.string().nullable().optional(), amount_cents: cents, currency: z.enum(CURRENCIES),
+  project_id: z.string().nullable().optional(), deal_id: z.string().nullable().optional(), amount_cents: cents, currency: z.enum(CURRENCIES),
   type: z.enum(["aanbetaling", "eindbetaling", "maandelijks"]), status: z.enum(["verwacht", "ontvangen"]), date: day,
 });
+export const ContactSegmentPatch = z.object({
+  booking_system: z.enum(BOOKING_SYSTEMS).nullable(),
+  booking_system_name: z.string().trim().max(60).nullable().transform((v) => v || null),
+}).partial();
 export const SubscriptionInput = z.object({
   contact_id: z.string().nullable().optional(), project_id: z.string().nullable().optional(), plan: text,
   amount_cents: cents, currency: z.enum(CURRENCIES), start_date: day,

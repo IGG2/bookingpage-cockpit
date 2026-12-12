@@ -35,7 +35,7 @@ export const instagramUrl = (handle: string) => `https://www.instagram.com/${enc
 export function suggestedMail(d: { contact_name: string; stage: DealStage; service: ServiceType | null }) {
   const what = d.service ? SERVICE_LABELS[d.service] : "Bookingpage";
   const subject = `${what} voor ${d.contact_name.trim()}`;
-  const body = d.stage === "nieuw"
+  const body = d.stage === "nieuw" || d.stage === "prospect"
     ? `Goedendag,\n\nIk ben van Bookingpage.sr. Wij maken een eigen ${what.toLowerCase()} voor zaken zoals ${d.contact_name.trim()}, zodat klanten zelf online kunnen boeken of bestellen via één link.\n\nMag ik u vrijblijvend een korte demo sturen?\n\nMet vriendelijke groet,\nBookingpage.sr`
     : `Goedendag,\n\nIk kom graag even terug op mijn eerdere bericht over een eigen ${what.toLowerCase()}. Heeft u er al naar kunnen kijken?\n\nMet vriendelijke groet,\nBookingpage.sr`;
   return { subject, body };

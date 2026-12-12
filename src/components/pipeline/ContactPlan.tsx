@@ -1,6 +1,8 @@
 "use client";
 import { useId, useState, useTransition } from "react";
-import { updateDealAction } from "@/data/actions";
+import { updateContactSegmentAction, updateDealAction } from "@/data/actions";
+import { SEGMENT_APPROACH } from "@/lib/pitch";
+import { BOOKING_SYSTEM_LABELS, BOOKING_SYSTEMS, type BookingSystem } from "@/lib/types";
 import type { DashboardData } from "@/data/service";
 import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import { availableChannels, chosenChannel, instagramUrl, mailtoLink, PLAN_LABELS, suggestedMail, type PlanChannel } from "@/lib/contact-plan";
@@ -50,6 +52,7 @@ export function ContactPlan({ deal }: { deal: D }) {
         </button>
       </div>
       {deal.outreach_note && !editing && <p className="text-xs" data-testid="instructie">📝 {deal.outreach_note}</p>}
+      <SegmentApproach deal={deal} />
       {editing && (
         <form action={save} className="space-y-2 border border-line rounded-lg p-2">
           <label className="block text-xs text-muted">Kanaal
@@ -120,5 +123,28 @@ function MailPanel({ deal, email }: { deal: D; email: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Segment (wel/geen boekingssysteem) kiezen en de bijbehorende pitch tonen. */
+function SegmentApproach({ deal }: { deal: D }) {
+  const [pending, start] = useTransition();
+  const seg = deal.contact_booking_system ?? "onbekend";
+  const a = SEGMENT_APPROACH[seg];
+  const setSeg = (v: string) => start(async () => {
+    await updateContactSegmentAction(deal.contact_id, { booking_system: (v || null) as BookingSystem | null });
+  });
+  return (
+    <details className="text-xs rounded-lg border border-line p-2" data-testid="segment-aanpak">
+      <summary className="cursor-pointer">{a.title}</summary>
+      <ul className="mt-1 list-disc pl-4 text-muted">{a.points.map((p) => <li key={p}>{p}</li>)}</ul>
+      <label className="mt-2 block text-muted">Boekingssysteem
+        <select aria-label={`Boekingssysteem ${deal.contact_name}`} defaultValue={deal.contact_booking_system ?? ""} disabled={pending}
+          onChange={(e) => setSeg(e.target.value)} className="input mt-1 py-1">
+          <option value="">Onbekend</option>
+          {BOOKING_SYSTEMS.map((b) => <option key={b} value={b}>{BOOKING_SYSTEM_LABELS[b]}</option>)}
+        </select>
+      </label>
+    </details>
   );
 }

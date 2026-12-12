@@ -1,3 +1,4 @@
+import { reminderDue } from "@/lib/reminders";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO, startOfISOWeek, subDays } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -48,7 +49,8 @@ export default async function VandaagPage() {
   const f = funnel(data.deals.filter((d) => d.created_at.slice(0, 10) >= since), data.touchpoints.filter((t) => t.at.slice(0, 10) >= since).length);
   const pipeToday = pipelineToday(data.deals, now);
   const openDeals = data.deals.filter((d) => d.stage !== "gewonnen" && d.stage !== "verloren");
-  const waiting = openDeals.filter((d) => d.stage === "offerte");
+  const waiting = openDeals.filter((d) => d.wait);
+  const remindersDue = waiting.filter((d) => reminderDue(d.wait));
   const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
   const notes = [...data.notes].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
@@ -135,7 +137,7 @@ export default async function VandaagPage() {
           <h2 className="card-title">Open deals <Link href="/pipeline" className="text-muted" aria-label="Naar pipeline">↗</Link></h2>
           <div className="text-3xl font-semibold">{openDeals.length}</div>
           <p className="mt-2 text-xs text-muted">
-            {waiting.length > 0 ? <><span className="font-medium text-ink">{waiting.length} wachten op reactie:</span> {waiting.map((d) => d.contact_name).join(", ")}</> : "Geen offertes open."}
+            {waiting.length > 0 ? <><Link href="/pipeline?tab=wacht" className="font-medium text-ink underline">{waiting.length} wachten op reactie</Link>{remindersDue.length > 0 && <span className="text-orange-700"> · {remindersDue.length} herinnering{remindersDue.length > 1 ? "en" : ""} klaar</span>}: {waiting.map((d) => d.contact_name).join(", ")}</> : "Niemand wacht op een reactie."}
           </p>
           <p className="mt-2 flex flex-wrap gap-2 text-xs" data-testid="deals-vandaag">
             <Link href="/pipeline?vandaag=nieuw" className="pill">{pipeToday.added.length} nieuw vandaag</Link>

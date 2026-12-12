@@ -9,7 +9,7 @@ export type ProspectPriority = (typeof PROSPECT_PRIORITIES)[number];
 /** Bronstatus in de Excel → pipelinefase in Cockpit. */
 export const STATUS_TO_STAGE: Record<string, DealStage> = {
   "benaderd": "benaderd",
-  "nog te benaderen": "nieuw",
+  "nog te benaderen": "prospect",
   "afgewezen": "verloren",
 };
 

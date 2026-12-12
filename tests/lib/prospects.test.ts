@@ -18,7 +18,7 @@ test("zet rijen om en mapt status → fase, prioriteit, dienst en datum", () => 
   expect(p.invalid).toEqual([]);
   expect(p.rows.map((x) => [x.row, x.name, x.stage, x.priority, x.phone_e164, x.service, x.next_action_date])).toEqual([
     [4, "Studio Aurora", "benaderd", "A", "+5975550101", "booking", "2026-12-09"],
-    [5, "Kapsalon", "nieuw", null, "+5975550102", null, null],
+    [5, "Kapsalon", "prospect", null, "+5975550102", null, null],
     [6, "Spa", "verloren", "X", "+5975550103", null, null],
   ]);
 });

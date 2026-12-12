@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
-import { Kanban } from "@/components/pipeline/Kanban";
+import { DealGrid, Kanban } from "@/components/pipeline/Kanban";
+import { PipelineOverview } from "@/components/pipeline/PipelineOverview";
+import { BOARD_TABS, inSegment, inTab, SEGMENTS, type BoardTab, type Segment } from "@/lib/board";
 import { ProspectImport } from "@/components/pipeline/ProspectImport";
 import { QuickAddLead } from "@/components/pipeline/QuickAddLead";
 import { pipelineToday } from "@/lib/pipeline";
@@ -12,12 +14,14 @@ import { CHANNEL_LABELS, CHANNELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type Filters = { kanaal?: string; branche?: string; prio?: string; vandaag?: string };
-const KEYS = ["kanaal", "branche", "prio", "vandaag"] as const;
+type Filters = { kanaal?: string; branche?: string; prio?: string; vandaag?: string; tab?: string; systeem?: string };
+const KEYS = ["kanaal", "branche", "prio", "vandaag", "tab", "systeem"] as const;
 
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<Filters> }) {
   const filters = await searchParams;
   const { kanaal, branche, prio, vandaag } = filters;
+  const tab: BoardTab = (BOARD_TABS as readonly string[]).includes(filters.tab ?? "") ? (filters.tab as BoardTab) : "bord";
+  const segment: Segment = (SEGMENTS as readonly string[]).includes(filters.systeem ?? "") ? (filters.systeem as Segment) : "alle";
   const data = await getDashboardData(await getRepo());
   const contacts = new Map(data.contacts.map((c) => [c.id, c]));
   const industries = [...new Set(data.contacts.map((c) => c.industry).filter(Boolean))] as string[];
@@ -29,6 +33,18 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     return (!kanaal || c?.source_channel === kanaal) && (!branche || c?.industry === branche)
       && (!prio || c?.priority === prio) && (!vandaag || todayIds.has(d.id));
   });
+  const segmented = deals.filter((d) => inSegment(d, segment));
+  const board = (d: (typeof deals)[number]) => ({ stage: d.stage, wait: d.wait, outstanding_cents: d.money.outstanding.cents, received_cents: d.money.received.cents, contact_booking_system: d.contact_booking_system });
+  const shown = segmented.filter((d) => inTab(board(d), tab))
+    .sort((a, b) => (tab === "wacht" ? (b.wait?.days ?? 0) - (a.wait?.days ?? 0) : 0));
+  const go = (patch: { tab?: BoardTab; systeem?: Segment }) => {
+    const p = new URLSearchParams();
+    const next: Filters = { ...filters, ...patch };
+    if ("tab" in patch && !patch.tab) delete next.tab;
+    if ("systeem" in patch && !patch.systeem) delete next.systeem;
+    for (const key of KEYS) if (next[key]) p.set(key, next[key]!);
+    return `/pipeline${p.size ? `?${p}` : ""}`;
+  };
   const href = (k: (typeof KEYS)[number], v?: string) => {
     const p = new URLSearchParams();
     const next: Filters = { ...filters, [k]: v };
@@ -70,7 +86,10 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
               <Link key={i} href={href("branche", branche === i ? undefined : i)} className={pill(branche === i)}>{i}</Link>
             ))}
           </div>
-          <Kanban deals={deals} today={localDay(new Date())} />
+          <PipelineOverview deals={segmented} allDeals={deals} rates={data.rates} tab={tab} segment={segment} href={go} />
+          {tab === "bord"
+            ? <Kanban deals={segmented} today={localDay(new Date())} />
+            : <DealGrid deals={shown} today={localDay(new Date())} tab={tab} />}
         </>
       )}
     </div>
