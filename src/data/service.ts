@@ -6,7 +6,8 @@ import { reminderState } from "@/lib/reminders";
 import { localDay } from "@/lib/today";
 import type { DealStage } from "@/lib/types";
 import type { Repo } from "./repo";
-import { QuickAddLeadInput, TouchpointInput, type QuickAddLead, type TouchpointIn } from "./schemas";
+import { plusDays } from "@/lib/contact-moment";
+import { ContactMomentInput, QuickAddLeadInput, type ContactMomentIn, type QuickAddLead } from "./schemas";
 
 export class DuplicateContactError extends Error {
   constructor(public contactName: string) { super(`Dit nummer hoort al bij ${contactName}.`); }
@@ -29,20 +30,26 @@ export async function quickAddLead(repo: Repo, input: QuickAddLead, now = new Da
   return { dealId: d.id, contactId: c.id };
 }
 
-/** Contactmoment vastleggen; werkt de open deal van dit contact bij. */
-export async function logTouchpoint(repo: Repo, input: TouchpointIn, now = new Date()) {
-  const v = TouchpointInput.parse(input);
-  await repo.insert("touchpoints", { contact_id: v.contactId, channel: v.channel, direction: v.direction, note: v.note, replied: v.replied ?? false, at: now.toISOString() });
-  const deal = (await repo.list("deals"))
-    .filter((d) => d.contact_id === v.contactId && d.stage !== "gewonnen" && d.stage !== "verloren")
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  if (!deal) return;
-  const patch: { stage?: DealStage; next_action_date?: string } = {};
-  // Eerste uitgaande bericht: Nieuw/Prospects → Benaderd. Een reactie op een benaderde prospect: → Gesprek.
-  if (v.direction === "uit" && (deal.stage === "nieuw" || deal.stage === "prospect")) patch.stage = "benaderd";
-  if (v.direction === "in" && deal.stage === "benaderd") patch.stage = "gesprek";
-  if (v.nextActionDate) patch.next_action_date = v.nextActionDate;
-  if (Object.keys(patch).length) await repo.update("deals", deal.id, patch);
+export class ContactMomentError extends Error {}
+
+/**
+ * Contactmoment vastleggen. Met een deal: contactmoment, bevestigde fase en gedateerde vervolgactie in één transactie
+ * voor precies die deal. Dezelfde ref nogmaals (dubbele klik, retry) legt niets opnieuw vast.
+ * Kanaalkeuze en contactinstructie van de deal blijven ongemoeid.
+ */
+export async function logContactMoment(repo: Repo, input: ContactMomentIn, now = new Date()) {
+  const parsed = ContactMomentInput.safeParse(input);
+  if (!parsed.success) throw new ContactMomentError(parsed.error.issues[0]?.message ?? "Controleer de invoer.");
+  const v = parsed.data;
+  if (v.dealId) {
+    const today = localDay(now);
+    if (v.nextActionDate! < today) throw new ContactMomentError("Kies vandaag of een latere datum voor de vervolgactie.");
+    if (v.nextActionDate! > plusDays(today, 365)) throw new ContactMomentError("Kies een datum binnen een jaar.");
+  }
+  return repo.logContactMoment({
+    ref: v.ref, contactId: v.contactId, channel: v.channel, direction: v.direction, note: v.note, replied: v.replied,
+    deal: v.dealId ? { id: v.dealId, stage: v.stage!, nextAction: v.nextAction!, nextActionDate: v.nextActionDate! } : undefined,
+  });
 }
 
 /** Fase wijzigen; 'gewonnen' maakt (eenmalig) een project aan. */

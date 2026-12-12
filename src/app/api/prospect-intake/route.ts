@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     return json(422, { ok: false, fout: "ongeldig", details: parsed && !parsed.success ? intakeIssues(parsed.error) : dateIssues });
   }
 
-  const out = await runIntake(token, parsed.data.prospects);
+  const out = await runIntake(token, parsed.data.prospects, fetch, parsed.data.verslag);
   if (out.kind === "unauthorized") return unauthorized();
   if (out.kind === "invalid") return json(422, { ok: false, fout: "ongeldig", details: [] });
   if (out.kind === "error") return json(500, { ok: false, fout: "serverfout" });

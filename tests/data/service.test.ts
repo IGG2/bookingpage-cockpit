@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { MemoryRepo } from "@/data/memory-repo";
-import { getDashboardData, logTouchpoint, moveDeal, quickAddLead } from "@/data/service";
+import { ContactMomentError, getDashboardData, logContactMoment, moveDeal, quickAddLead } from "@/data/service";
 
 let repo: MemoryRepo;
 const now = new Date("2026-12-11T15:00:00Z");
@@ -14,21 +14,47 @@ test("quickAddLead maakt contact + deal met eerste stap vandaag", async () => {
   expect(d).toMatchObject({ id: dealId, contact_id: c.id, stage: "nieuw", next_action: "Eerste bericht sturen", next_action_date: "2026-12-11" });
 });
 
-test("uitgaand contact in fase nieuw → benaderd, met nieuwe actiedatum", async () => {
-  await quickAddLead(repo, { name: "Nails by Joy", channel: "instagram" }, now);
-  const [c] = await repo.list("contacts");
-  await logTouchpoint(repo, { contactId: c.id, channel: "instagram", direction: "uit", nextActionDate: "2026-12-14" }, now);
-  const [d] = await repo.list("deals");
-  expect(d.stage).toBe("benaderd");
-  expect(d.next_action_date).toBe("2026-12-14");
-  expect(await repo.list("touchpoints")).toHaveLength(1);
+const ref = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("contactmoment: fase, bevestigde vervolgactie en datum samen voor de juiste deal; placeholdertekst verdwijnt", async () => {
+  const c = await repo.insert("contacts", { name: "Fictieve Intake Salon" });
+  const d = await repo.insert("deals", { contact_id: c.id, stage: "nieuw", next_action: "Kanaal en aanpak kiezen", next_action_date: "2026-12-11", outreach_channel: "whatsapp", outreach_note: "Vraag naar zaterdag" });
+  const other = await repo.insert("deals", { contact_id: c.id, stage: "gesprek", next_action: "Demo inplannen", next_action_date: "2026-12-12" });
+  const r = await logContactMoment(repo, { ref: ref(1), contactId: c.id, dealId: d.id, channel: "whatsapp", direction: "uit", stage: "benaderd", nextAction: "Reactie opvolgen", nextActionDate: "2026-12-14" }, now);
+  expect(r).toEqual({ herhaald: false });
+  const deals = await repo.list("deals");
+  expect(deals.find((x) => x.id === d.id)).toMatchObject({ stage: "benaderd", next_action: "Reactie opvolgen", next_action_date: "2026-12-14", outreach_channel: "whatsapp", outreach_note: "Vraag naar zaterdag" });
+  expect(deals.find((x) => x.id === other.id)).toMatchObject({ stage: "gesprek", next_action: "Demo inplannen", next_action_date: "2026-12-12" });
+  expect(await repo.list("touchpoints")).toMatchObject([{ deal_id: d.id, client_ref: ref(1), direction: "uit" }]);
 });
 
-test("inkomend contact verandert fase niet", async () => {
-  await quickAddLead(repo, { name: "Coach Ray", channel: "whatsapp" }, now);
-  const [c] = await repo.list("contacts");
-  await logTouchpoint(repo, { contactId: c.id, channel: "whatsapp", direction: "in" }, now);
+test("contactmoment: dubbele klik of retry met dezelfde ref levert één contactmoment op", async () => {
+  const c = await repo.insert("contacts", { name: "Fictieve Barber" });
+  const d = await repo.insert("deals", { contact_id: c.id, stage: "benaderd" });
+  const input = { ref: ref(2), contactId: c.id, dealId: d.id, channel: "whatsapp" as const, direction: "in" as const, stage: "gesprek" as const, nextAction: "Demo inplannen", nextActionDate: "2026-12-12" };
+  const results = await Promise.all([logContactMoment(repo, input, now), logContactMoment(repo, input, now)]);
+  const retry = await logContactMoment(repo, { ...input, nextAction: "Iets anders" }, now);
+  expect([...results, retry].filter((x) => !x.herhaald)).toHaveLength(1);
+  expect(await repo.list("touchpoints")).toHaveLength(1);
+  expect((await repo.list("deals"))[0]).toMatchObject({ stage: "gesprek", next_action: "Demo inplannen" });
+});
+
+test("contactmoment: zonder bevestigde vervolgactie of met een datum in het verleden wordt niets opgeslagen", async () => {
+  const c = await repo.insert("contacts", { name: "Fictieve Spa" });
+  const d = await repo.insert("deals", { contact_id: c.id, stage: "nieuw" });
+  const base = { contactId: c.id, dealId: d.id, channel: "mail" as const, direction: "uit" as const, stage: "benaderd" as const };
+  await expect(logContactMoment(repo, { ...base, ref: ref(3), nextAction: "", nextActionDate: "2026-12-14" }, now)).rejects.toThrow(ContactMomentError);
+  await expect(logContactMoment(repo, { ...base, ref: ref(4), nextAction: "Opvolgen", nextActionDate: "2026-12-10" }, now)).rejects.toThrow(/vandaag of een latere datum/);
+  await expect(logContactMoment(repo, { ...base, ref: ref(5) }, now)).rejects.toThrow(ContactMomentError);
+  expect(await repo.list("touchpoints")).toHaveLength(0);
   expect((await repo.list("deals"))[0].stage).toBe("nieuw");
+});
+
+test("contactmoment zonder open deal: alleen het contactmoment, ook idempotent", async () => {
+  const c = await repo.insert("contacts", { name: "Fictieve Bakkerij" });
+  await logContactMoment(repo, { ref: ref(6), contactId: c.id, channel: "telefoon", direction: "in" }, now);
+  await logContactMoment(repo, { ref: ref(6), contactId: c.id, channel: "telefoon", direction: "in" }, now);
+  expect(await repo.list("touchpoints")).toHaveLength(1);
 });
 
 test("deal naar gewonnen maakt één project in intake", async () => {
@@ -43,19 +69,10 @@ test("deal naar gewonnen maakt één project in intake", async () => {
 test("dashboarddata geeft contactnaam en laatste uitgaand contact", async () => {
   await quickAddLead(repo, { name: "Salon Glow", channel: "whatsapp" }, now);
   const [c] = await repo.list("contacts");
-  await logTouchpoint(repo, { contactId: c.id, channel: "whatsapp", direction: "uit" }, new Date("2026-12-07T15:00:00Z"));
+  await repo.insert("touchpoints", { contact_id: c.id, channel: "whatsapp", direction: "uit", at: "2026-12-07T15:00:00.000Z" });
   const data = await getDashboardData(repo);
   expect(data.deals[0]).toMatchObject({ contact_name: "Salon Glow", last_touch_at: "2026-12-07T15:00:00.000Z" });
   expect(data.touchpointCount).toBe(1);
-});
-
-test("fase-automatiek: eerste uitgaande bericht Prospects → Benaderd; reactie op Benaderd → Gesprek", async () => {
-  const c = await repo.insert("contacts", { name: "Fictieve Prospect" });
-  const d = await repo.insert("deals", { contact_id: c.id, stage: "prospect" });
-  await logTouchpoint(repo, { contactId: c.id, channel: "mail", direction: "uit" }, now);
-  expect((await repo.list("deals")).find((x) => x.id === d.id)!.stage).toBe("benaderd");
-  await logTouchpoint(repo, { contactId: c.id, channel: "mail", direction: "in" }, now);
-  expect((await repo.list("deals")).find((x) => x.id === d.id)!.stage).toBe("gesprek");
 });
 
 test("dashboarddata: wachtstatus, kanaal van benadering, segment en geld per deal", async () => {

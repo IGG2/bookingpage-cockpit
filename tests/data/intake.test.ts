@@ -116,3 +116,33 @@ test("rotatie in demo: ongeldige nieuwe sleutel faalt en laat de werkende sleute
   expect(repo.intakeByHash(hash, [item(2)], now)).toBe("unauthorized");
   expect(repo.intakeByHash(next.hash, [item(2)], now)).toMatchObject({ nieuw: 1 });
 });
+
+test("contract: lege lijst alleen met verslag; verslag strikt (vaste redenen, geen onbekende velden)", () => {
+  const verslag = { focus: { bron: "Google Maps-bedrijfsprofielen", wijk: "Flora", branche: "Nagelstudio's" }, overgeslagen: 3, bronproblemen: [{ bron: "gids.example", reden: "verouderd" as const }] };
+  expect(IntakeRequest.safeParse({ prospects: [], verslag }).success).toBe(true);
+  expect(IntakeRequest.safeParse({ prospects: [item(1)], verslag }).success).toBe(true);
+  expect(IntakeRequest.safeParse({ prospects: [] }).success).toBe(false);
+  for (const bad of [{ onbekend: 1 }, { bronproblemen: [{ bron: "x.example", reden: "verzonnen" }] }, { overgeslagen: -1 }, { focus: { wijk: "a\u0007b" } },
+    { bronproblemen: Array.from({ length: 11 }, () => ({ bron: "x.example", reden: "anders" })) }]) {
+    const r = IntakeRequest.safeParse({ prospects: [], verslag: bad });
+    expect(r.success, JSON.stringify(bad)).toBe(false);
+    expect(JSON.stringify(intakeIssues(r.error!))).not.toContain("verzonnen");
+  }
+});
+
+test("intake-run: nul nieuwe prospects wordt vastgelegd en is zichtbaar; sleutelcontrole zonder verslag legt niets vast", async () => {
+  expect(repo.intakeByHash(hash, [], now)).toBe("invalid_batch");
+  expect(await repo.listIntakeRuns()).toEqual([]);
+  const r = repo.intakeByHash(hash, [], now, { overgeslagen: 5, bronproblemen: [{ bron: "gids.example", reden: "niet_bereikbaar" }] });
+  expect(r).toEqual({ dag: "2026-12-11", ontvangen: 0, nieuw: 0, dubbel: 0, limiet: 0, resterend_vandaag: 10 });
+  // Tweede run met alleen een bekende zaak: ook nul nieuw.
+  repo.intakeByHash(hash, [item(1)], now, { overgeslagen: 0 });
+  repo.intakeByHash(hash, [item(1)], new Date("2026-12-11T15:05:00Z"), { overgeslagen: 0 });
+  const runs = await repo.listIntakeRuns();
+  expect(runs).toHaveLength(3);
+  expect(runs[0]).toMatchObject({ ontvangen: 1, nieuw: 0, dubbel: 1 }); // nieuwste eerst
+  const zero = runs.find((x) => x.ontvangen === 0)!;
+  expect(zero).toMatchObject({ nieuw: 0, overgeslagen: 5, met_verslag: true, bronproblemen: [{ bron: "gids.example", reden: "niet_bereikbaar" }] });
+  expect(runs.filter((x) => x.nieuw === 0)).toHaveLength(2);
+  expect(JSON.stringify(runs)).not.toContain("555");
+});

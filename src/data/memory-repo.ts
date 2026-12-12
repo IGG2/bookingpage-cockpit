@@ -1,13 +1,14 @@
-import type { RoutineCheck } from "@/lib/types";
+import type { IntakeRun, RoutineCheck } from "@/lib/types";
+import type { IntakeReport } from "@/lib/intake";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
 import { localDay } from "@/lib/today";
-import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
   contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null, booking_system: null, booking_system_name: null },
   deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null, outreach_channel: null, outreach_note: null },
-  touchpoints: { note: null, replied: false },
+  touchpoints: { note: null, replied: false, deal_id: null, client_ref: null },
   projects: { deal_id: null, type: null, stage: "intake", deadline: null, github_repo: null, vercel_project: null, live_url: null },
   payments: { project_id: null, deal_id: null },
   subscriptions: { contact_id: null, project_id: null, status: "actief" },
@@ -19,8 +20,8 @@ const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
 const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", touchpoints: "at" };
 
 type StoredKey = IntakeKeyInfo & { key_hash: string };
-type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[] };
-export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [] });
+type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
+export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [], intake_runs: [] });
 
 /** In-memory opslag voor demo-modus en tests. */
 export class MemoryRepo implements Repo {
@@ -173,10 +174,11 @@ export class MemoryRepo implements Repo {
    * Demo/test-versie van de RPC intake_prospects: zelfde regels (sleutel, dubbel, daglimiet, fase Nieuw).
    * Synchroon na de sleutelcontrole, dus gelijktijdige verzoeken kunnen elkaar niet inhalen.
    */
-  intakeByHash(hash: string, items: IntakeItemIn[], now = new Date()): IntakeResult | "unauthorized" | "invalid_batch" {
+  intakeByHash(hash: string, items: IntakeItemIn[], now = new Date(), report?: IntakeReport): IntakeResult | "unauthorized" | "invalid_batch" {
     const key = this.store.intake_keys.find((k) => k.key_hash === hash && !k.revoked_at);
     if (!key) return "unauthorized";
-    if (items.length < 1 || items.length > INTAKE_DAILY_LIMIT) return "invalid_batch";
+    // Lege lijst alleen als run mét verslag; zonder verslag is het de sleutelcontrole (legt niets vast).
+    if (items.length > INTAKE_DAILY_LIMIT || (items.length === 0 && !report)) return "invalid_batch";
     const today = localDay(now);
     const used = this.store.contacts.filter((c) => c.origin === "intake" && localDay(new Date(c.created_at)) === today).length;
     let nieuw = 0, dubbel = 0, limiet = 0;
@@ -208,10 +210,42 @@ export class MemoryRepo implements Repo {
       nieuw++;
     }
     key.last_used_at = now.toISOString();
+    this.store.intake_runs.push({
+      id: crypto.randomUUID(), key_id: key.id, at: now.toISOString(), dag: today, ontvangen: items.length, nieuw, dubbel, limiet,
+      overgeslagen: report?.overgeslagen ?? null, focus_bron: report?.focus?.bron?.trim() ?? null, focus_wijk: report?.focus?.wijk?.trim() ?? null,
+      focus_branche: report?.focus?.branche?.trim() ?? null, bronproblemen: (report?.bronproblemen ?? []).map((b) => ({ bron: b.bron.trim(), reden: b.reden })),
+      met_verslag: !!report,
+    });
     return { dag: today, ontvangen: items.length, nieuw, dubbel, limiet, resterend_vandaag: Math.max(0, INTAKE_DAILY_LIMIT - used - nieuw) };
   }
 
   async listRoutine() { return structuredClone(this.store.routine); }
+
+  async listIntakeRuns(limit = 14): Promise<IntakeRun[]> {
+    return [...this.store.intake_runs].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
+      .map(({ key_id, ...r }) => { void key_id; return structuredClone(r); });
+  }
+
+  /** Zoals de RPC log_contact_moment: eerst alles controleren, dan in één keer muteren; dezelfde ref = niets opnieuw. */
+  async logContactMoment(m: ContactMoment) {
+    if (this.store.touchpoints.some((t) => t.client_ref === m.ref)) return { herhaald: true };
+    const deal = m.deal ? this.store.deals.find((d) => d.id === m.deal!.id) : undefined;
+    if (m.deal) {
+      if (!deal || deal.contact_id !== m.contactId) throw new Error("forbidden");
+      if (deal.stage === "gewonnen" || deal.stage === "verloren") throw new Error("deal_closed");
+      if (m.deal.stage === "gewonnen" || m.deal.stage === "verloren" || m.deal.nextAction.trim().length < 2 || !m.deal.nextActionDate) throw new Error("invalid_input");
+    } else if (!this.store.contacts.some((c) => c.id === m.contactId)) throw new Error("forbidden");
+    this.store.touchpoints.push({
+      id: crypto.randomUUID(), contact_id: m.contactId, deal_id: deal?.id ?? null, client_ref: m.ref, channel: m.channel,
+      direction: m.direction, note: m.note?.trim() || null, replied: m.replied, at: new Date().toISOString(),
+    });
+    if (deal && m.deal) {
+      const before = deal.stage;
+      Object.assign(deal, { stage: m.deal.stage, next_action: m.deal.nextAction.trim(), next_action_date: m.deal.nextActionDate });
+      this.wonRule(deal, before);
+    }
+    return { herhaald: false };
+  }
 
   async setRoutine(date: string, done: boolean) {
     const r = this.store.routine.find((x) => x.date === date);

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
-import { DealGrid, Kanban } from "@/components/pipeline/Kanban";
+import { DealGrid, FocusCard, Kanban } from "@/components/pipeline/Kanban";
 import { PipelineOverview } from "@/components/pipeline/PipelineOverview";
 import { BOARD_TABS, inSegment, inTab, SEGMENTS, type BoardTab, type Segment } from "@/lib/board";
 import { ProspectImport } from "@/components/pipeline/ProspectImport";
@@ -14,7 +14,7 @@ import { CHANNEL_LABELS, CHANNELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type Filters = { kanaal?: string; branche?: string; prio?: string; vandaag?: string; tab?: string; systeem?: string };
+type Filters = { kanaal?: string; branche?: string; prio?: string; vandaag?: string; tab?: string; systeem?: string; kaart?: string };
 const KEYS = ["kanaal", "branche", "prio", "vandaag", "tab", "systeem"] as const;
 
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<Filters> }) {
@@ -52,6 +52,23 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     return `/pipeline${p.size ? `?${p}` : ""}`;
   };
   const pill = (active: boolean) => `pill ${active ? "bg-navy! text-white!" : ""}`;
+  const focus = filters.kaart ? data.deals.find((d) => d.id === filters.kaart) : undefined;
+
+  if (filters.kaart) {
+    return (
+      <div className="space-y-4" data-testid="pipeline-focus">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold">{focus ? focus.contact_name : "Kaart niet gevonden"}</h1>
+          <nav className="flex gap-2 text-sm">
+            <Link href="/vandaag#werkvoorraad" className="pill min-h-9 inline-flex items-center">← Werkvoorraad</Link>
+            <Link href="/pipeline" className="pill min-h-9 inline-flex items-center">Hele pipeline</Link>
+          </nav>
+        </header>
+        {focus ? <FocusCard deal={focus} today={localDay(new Date())} />
+          : <p className="card text-sm text-muted">Deze deal bestaat niet (meer) in deze werkruimte.</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

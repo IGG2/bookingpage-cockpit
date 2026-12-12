@@ -1,5 +1,5 @@
 import type { ProspectRow } from "@/lib/prospects";
-import type { Contact, Deal, FxRate, Goal, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
+import type { Channel, Contact, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
   contacts: Contact; deals: Deal; touchpoints: Touchpoint; projects: Project; payments: Payment;
@@ -11,6 +11,12 @@ export type IntakeKeyInfo = { id: string; label: string; key_prefix: string; cre
 export type ImportedProspect = Omit<ProspectRow, "row">;
 export type ProspectImportResult = { inserted: number; existing: number };
 export type ImportedTask = Pick<Task, "title" | "workstream" | "status" | "priority" | "due_date" | "next_step" | "source_url"> & { import_key: string };
+
+/** Contactmoment; met dealId ook fase en vervolgactie (alles of niets). ref maakt het idempotent. */
+export type ContactMoment = {
+  ref: string; contactId: string; channel: Channel; direction: "in" | "uit"; note: string | null; replied: boolean;
+  deal?: { id: string; stage: DealStage; nextAction: string; nextActionDate: string };
+};
 
 /** Opslag-interface; zelfde contract voor Supabase en de in-memory demo. */
 export interface Repo {
@@ -27,5 +33,9 @@ export interface Repo {
   createIntakeKey(key: { hash: string; prefix: string; label: string }): Promise<void>;
   revokeIntakeKey(id: string): Promise<void>;
   listRoutine(): Promise<RoutineCheck[]>;
+  /** Eén transactie: contactmoment + fase + vervolgactie. Dezelfde ref nogmaals = niets opnieuw (herhaald: true). */
+  logContactMoment(m: ContactMoment): Promise<{ herhaald: boolean }>;
+  /** Laatste runs van de dagelijkse intake (nieuwste eerst). */
+  listIntakeRuns(limit?: number): Promise<IntakeRun[]>;
   setRoutine(date: string, done: boolean): Promise<void>;
 }

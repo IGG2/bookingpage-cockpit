@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
+import { dealTarget, LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import { suggestedMessage, whatsappLink } from "@/lib/whatsapp";
 import type { DealStage, ServiceType } from "@/lib/types";
 import { OpenAiDraft } from "./OpenAiDraft";
@@ -9,7 +9,7 @@ import { OpenAiDraft } from "./OpenAiDraft";
  * Bericht klaarzetten en WhatsApp openen. Openen registreert niets: de gebruiker drukt in WhatsApp
  * zelf op Verzenden en legt daarna zelf het contactmoment vast via de bestaande outreach-log.
  */
-export function WhatsAppPanel({ deal }: { deal: { id: string; contact_id: string; contact_name: string; contact_phone_e164: string | null; stage: DealStage; service: ServiceType | null } }) {
+export function WhatsAppPanel({ deal }: { deal: { id: string; contact_id: string; contact_name: string; contact_phone_e164: string | null; stage: DealStage; service: ServiceType | null; next_action: string | null; next_action_date: string | null; outreach_note: string | null } }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(() => suggestedMessage(deal));
   const id = useId();
@@ -30,7 +30,7 @@ export function WhatsAppPanel({ deal }: { deal: { id: string; contact_id: string
             className="btn-primary block text-center">Open in WhatsApp</a>
           <p className="text-xs text-muted">WhatsApp opent met dit bericht. Je drukt daar zelf op Verzenden; Cockpit legt niets automatisch vast.</p>
           <LogTouchpoint small label="Verstuurd? Contactmoment vastleggen" defaultChannel="whatsapp"
-            contacts={[{ id: deal.contact_id, name: deal.contact_name }]} />
+            targets={[dealTarget(deal)]} />
         </div>
       )}
     </div>

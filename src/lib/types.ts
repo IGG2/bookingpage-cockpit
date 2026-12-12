@@ -61,6 +61,20 @@ export type Deal = {
 export type Touchpoint = {
   id: string; contact_id: string; channel: Channel; direction: "in" | "uit"; note: string | null;
   replied: boolean; at: string;
+  /** Deal waarvoor het contactmoment is vastgelegd en de eenmalige referentie van de client (idempotent). */
+  deal_id: string | null; client_ref: string | null;
+};
+export const SOURCE_PROBLEMS = ["niet_bereikbaar", "toegang_geweigerd", "geen_resultaten", "verouderd", "anders"] as const;
+export type SourceProblem = (typeof SOURCE_PROBLEMS)[number];
+export const SOURCE_PROBLEM_LABELS: Record<SourceProblem, string> = {
+  niet_bereikbaar: "niet bereikbaar", toegang_geweigerd: "toegang geweigerd", geen_resultaten: "geen resultaten",
+  verouderd: "verouderde gegevens", anders: "ander probleem",
+};
+/** Eén uitvoering van de dagelijkse Claude-intake (alleen tellingen en verslag, geen contactgegevens). */
+export type IntakeRun = {
+  id: string; at: string; dag: string; ontvangen: number; nieuw: number; dubbel: number; limiet: number;
+  overgeslagen: number | null; focus_bron: string | null; focus_wijk: string | null; focus_branche: string | null;
+  bronproblemen: { bron: string; reden: SourceProblem }[]; met_verslag: boolean;
 };
 export type Project = {
   id: string; deal_id: string | null; name: string; type: ServiceType | null; stage: ProjectStage;

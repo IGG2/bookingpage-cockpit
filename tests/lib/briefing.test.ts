@@ -71,7 +71,7 @@ test("links wijzen naar opdracht- en pipelineschermen", () => {
     deals: [d({ id: "deal1", next_action_date: "2026-12-10" })], projects: [],
     tasks: [task({ id: "taak1", due_date: "2026-12-09" })],
   }, now);
-  expect(b.actions.map((a) => a.href)).toEqual(["/opdrachten#taak-taak1", "/pipeline#deal1"]);
+  expect(b.actions.map((a) => a.href)).toEqual(["/opdrachten#taak-taak1", "/pipeline?kaart=deal1#deal1"]);
   expect(b.links).toEqual({ overdue: "/opdrachten?status=te_laat", blocked: "/opdrachten?status=geblokkeerd", followUps: "/pipeline" });
 });
 
@@ -109,7 +109,7 @@ test("Vandaag doen: klanten die al als actie in de briefing staan vallen weg, de
   expect(b.actions.map((a) => a.id)).toEqual(["a", "b", "c", "e", "f"]);
   const rest = withoutBriefed(items, b);
   // deal g valt buiten de eerste vijf en blijft zichtbaar; beide deadlines blijven, in de oorspronkelijke volgorde
-  expect(rest.map((i) => i.href)).toEqual(items.filter((i) => !["a", "b", "c", "e", "f"].some((id) => i.href === `/pipeline#${id}`)).map((i) => i.href));
+  expect(rest.map((i) => i.href)).toEqual(items.filter((i) => !["a", "b", "c", "e", "f"].some((id) => i.href === `/pipeline?kaart=${id}#${id}`)).map((i) => i.href));
   expect(rest.map((i) => i.title)).toEqual(["Deadline Vroeg", "g opvolgen", "Deadline Later"]);
 });
 
@@ -118,7 +118,7 @@ test("Vandaag doen: vergelijking op directe deal-link, niet op titel", () => {
   const b = dailyBriefing({ deals: [deals[0]], projects: [], tasks: [] }, now);
   const rest = withoutBriefed(todayItems(deals, [], now), b);
   // zelfde titel "x opvolgen", andere deal → blijft staan
-  expect(rest.map((i) => i.href)).toEqual(["/pipeline#y"]);
+  expect(rest.map((i) => i.href)).toEqual(["/pipeline?kaart=y#y"]);
 });
 
 test("Vandaag doen: alles al in de briefing → lege lijst", () => {

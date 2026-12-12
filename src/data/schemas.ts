@@ -11,6 +11,21 @@ export const TouchpointInput = z.object({
   contactId: text, channel: z.enum(CHANNELS), direction: z.enum(["in", "uit"]), note: opt,
   replied: z.boolean().optional(), nextActionDate: day.optional(),
 });
+/** Contactmoment met (voor een open deal) bevestigde fase en gedateerde vervolgactie; ref maakt het idempotent. */
+export const ContactMomentInput = z.object({
+  ref: z.uuid(),
+  contactId: z.uuid(),
+  dealId: z.uuid().optional(),
+  channel: z.enum(CHANNELS),
+  direction: z.enum(["in", "uit"]),
+  note: z.string().trim().max(1000).optional().transform((v) => v || null),
+  replied: z.boolean().default(false),
+  stage: z.enum(["nieuw", "prospect", "benaderd", "gesprek", "demo", "offerte"]).optional(),
+  nextAction: z.string().trim().min(2, "Vul een concrete vervolgactie in").max(200).refine((v) => !/[\u0000-\u001f\u007f]/.test(v)).optional(),
+  nextActionDate: day.optional(),
+}).refine((v) => !v.dealId || (v.stage && v.nextAction && v.nextActionDate), { message: "Bevestig fase, vervolgactie en datum", path: ["nextAction"] });
+export type ContactMomentIn = z.input<typeof ContactMomentInput>;
+
 export const DealPatch = z.object({
   service: z.enum(SERVICE_TYPES).nullable(), value_cents: cents, currency: z.enum(CURRENCIES),
   stage: z.enum(DEAL_STAGES), probability: z.number().int().min(0).max(100), next_action: z.string().nullable(),

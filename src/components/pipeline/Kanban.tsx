@@ -57,3 +57,9 @@ export function DealGrid({ deals, today, tab }: { deals: D[]; today: string; tab
     </section>
   );
 }
+
+/** Eén kaart bovenaan geopend (vanuit de werkvoorraad of dagbriefing op Vandaag). */
+export function FocusCard({ deal, today }: { deal: D; today: string }) {
+  const { view, onMove } = useMove([deal]);
+  return <div className="max-w-md">{view.map((d) => <DealCard key={d.id} deal={d} today={today} onMove={onMove} />)}</div>;
+}
