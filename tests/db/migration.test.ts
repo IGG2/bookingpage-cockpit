@@ -129,6 +129,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211193244_prospect_intake.sql",
     "20261212090000_pipeline_stages.sql",
     "20261212090100_pipeline_prospects.sql",
+    "20261212100000_system_prospects.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -575,4 +576,67 @@ test("pipeline: betaling aan deal gekoppeld (alleen dezelfde werkruimte), segmen
   await db.exec(`update contacts set booking_system = 'heeft', booking_system_name = 'eigen app' where workspace_id = '${W}'`);
   const g = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r where has_function_privilege(r.oid, 'public.set_deal_stage_changed_at()', 'execute') and r.rolname in ('anon','authenticated')`);
   expect(g.rows).toEqual([]);
+});
+
+// ── Salons met boekingssysteem ──────────────────────────────────────────────
+
+test("import_system_prospects: nieuw in Prospects met systeem + notitie; bestaand alleen aangevuld; atomair; alleen leden", async () => {
+  const U = "00000000-0000-0000-0000-000000000601", W = "10000000-0000-0000-0000-000000000601", WX = "10000000-0000-0000-0000-000000000602";
+  await db.exec(`
+    insert into auth.users values ('${U}');
+    insert into workspaces (id, name) values ('${W}', 'Systemen'), ('${WX}', 'Ander');
+    insert into workspace_members values ('${W}', '${U}');
+    insert into contacts (workspace_id, name, phone, source_id) values ('${W}', 'Bestaande Barber', '+597 555 0601', 'FX601');
+    insert into contacts (workspace_id, name, booking_system, booking_system_name) values ('${W}', 'Handmatig Geen', 'geen', null);
+    insert into contacts (workspace_id, name, source_url) values ('${W}', 'Andere Naam Zelfde Profiel', 'https://www.fresha.example/a/profiel-x');
+  `);
+  const sys = (name: string, p: Record<string, unknown> = {}) => ({
+    name, location: "Paramaribo", industry: "Nagels", system_name: "Fresha", note: `Fresha (bewezen). Notitie voor ${name}.`,
+    pitch: "Overstap-kans (weinig Fresha-reviews)", source_url: null, source_ref: null, service: "booking", ...p,
+  });
+  const run = (user: string, ws: string, rows: unknown[]) => asUser(user, async () => (await db.query<{ r: { inserted: number; existing: number } }>(
+    "select public.import_system_prospects($1, $2::jsonb) as r", [ws, JSON.stringify(rows)])).rows[0].r);
+
+  expect(await run(U, W, [
+    sys("Nieuwe Fresha Salon", { source_url: "https://www.fresha.example/a/nieuw" }),
+    sys("Upsell Salon", { service: "website", pitch: "Upsell website/merk (niet overstappen)" }),
+    sys("Barber Tweede Naam", { system_name: "Setmore", source_ref: "fx601" }),
+    sys("handmatig geen"),
+    sys("Profiel X", { source_url: "https://fresha.example/a/profiel-x/" }),
+  ])).toEqual({ inserted: 2, existing: 3 });
+
+  const q = async (name: string) => (await db.query<Record<string, unknown>>(`select c.booking_system as seg, c.booking_system_name as sys,
+      c.booking_system_note as note, c.phone, d.stage, d.service, d.stage_since_estimated as est
+    from contacts c left join deals d on d.contact_id = c.id where c.workspace_id = '${W}' and c.name = $1`, [name])).rows[0];
+  expect(await q("Nieuwe Fresha Salon")).toEqual({ seg: "heeft", sys: "Fresha", note: "Fresha (bewezen). Notitie voor Nieuwe Fresha Salon.", phone: null, stage: "prospect", service: "booking", est: false });
+  expect(await q("Upsell Salon")).toMatchObject({ seg: "heeft", stage: "prospect", service: "website" });
+  // Herkend op bron-ID (hoofdletterongevoelig): naam en nummer blijven, systeem wordt aangevuld.
+  expect(await q("Bestaande Barber")).toMatchObject({ seg: "heeft", sys: "Setmore", phone: "+597 555 0601", stage: null });
+  // Herkend op naam: een handmatig gekozen segment wordt niet overschreven.
+  expect(await q("Handmatig Geen")).toMatchObject({ seg: "geen", sys: "Fresha" });
+  // Herkend op profiellink (www./afsluitende slash maken niet uit).
+  expect(await q("Andere Naam Zelfde Profiel")).toMatchObject({ seg: "heeft", sys: "Fresha" });
+
+  // Herimport verandert niets; bestaande notitie blijft.
+  expect(await run(U, W, [sys("Nieuwe Fresha Salon", { note: "Andere notitie" })])).toEqual({ inserted: 0, existing: 1 });
+  expect((await q("Nieuwe Fresha Salon")).note).toBe("Fresha (bewezen). Notitie voor Nieuwe Fresha Salon.");
+
+  // Atomair: één ongeldige rij en er wordt niets opgeslagen.
+  const count = async () => (await db.query<{ n: number }>(`select count(*)::int as n from contacts where workspace_id = '${W}'`)).rows[0].n;
+  const before = await count();
+  await expect(run(U, W, [sys("Geldig 1"), sys("Zonder Systeem", { system_name: "" })])).rejects.toThrow(/Ongeldige importrij/);
+  await expect(run(U, W, [sys("Geldig 2"), sys("Rare Dienst", { service: "webshop" })])).rejects.toThrow(/Ongeldige importrij/);
+  await expect(run(U, W, [sys("Geldig 3"), sys("Slechte Link", { source_url: "javascript:alert(1)" })])).rejects.toThrow(/Ongeldige importrij/);
+  await expect(run(U, W, [sys("Geldig 4", { note: "x".repeat(1001) })])).rejects.toThrow(/Ongeldige importrij/);
+  expect(await count()).toBe(before);
+
+  // Alleen leden van de werkruimte; anon mag de functie niet aanroepen.
+  await expect(run(U, WX, [sys("Indringer")])).rejects.toThrow(/Geen toegang/);
+  await db.exec("set role anon");
+  try {
+    await expect(db.query(`select public.import_system_prospects('${W}', '[]'::jsonb)`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  await expect(db.exec(`update contacts set booking_system_note = '${"x".repeat(1001)}' where workspace_id = '${W}'`)).rejects.toThrow(/check/);
 });

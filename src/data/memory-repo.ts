@@ -2,10 +2,11 @@ import type { RoutineCheck } from "@/lib/types";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
 import { localDay } from "@/lib/today";
-import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import { matchSystemContact } from "@/lib/system-prospects";
+import type { ImportedProspect, ImportedSystem, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
-  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null, booking_system: null, booking_system_name: null },
+  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null, booking_system: null, booking_system_name: null, booking_system_note: null },
   deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null, outreach_channel: null, outreach_note: null },
   touchpoints: { note: null, replied: false },
   projects: { deal_id: null, type: null, stage: "intake", deadline: null, github_repo: null, vercel_project: null, live_url: null },
@@ -103,6 +104,50 @@ export class MemoryRepo implements Repo {
     if (d.stage !== "gewonnen") d.won_at = null;
     else if (before === null) d.won_at ??= new Date().toISOString(); // nieuw record: meegegeven moment blijft
     else if (before !== "gewonnen" || !d.won_at) d.won_at = new Date().toISOString();
+  }
+
+  async importSystemProspects(rows: ImportedSystem[]): Promise<ProspectImportResult> {
+    // Zelfde contract als de RPC: eerst valideren en plannen, dan pas muteren (alles of niets).
+    const URL_RE = /^https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(:[0-9]{1,5})?([/?#][^\s]*)?$/i;
+    for (const r of rows) {
+      if (!r.name?.trim() || r.name.length > 120 || !r.system_name?.trim() || r.system_name.length > 60 || !r.note?.trim() || r.note.length > 1000
+        || (r.source_url && !URL_RE.test(r.source_url)) || !["booking", "website"].includes(r.service)) throw new Error(`Ongeldige importrij ${r.name ?? "?"}`);
+    }
+    const now = new Date().toISOString();
+    const pool = [...this.store.contacts];
+    const newContacts: Tables["contacts"][] = [];
+    const newDeals: Tables["deals"][] = [];
+    const fills: [Tables["contacts"], Partial<Tables["contacts"]>][] = [];
+    let existing = 0;
+    for (const r of rows) {
+      const m = matchSystemContact({ ...r, name: r.name.trim() }, pool);
+      if (m) {
+        existing++;
+        const c = m.hit as Tables["contacts"];
+        const fill: Partial<Tables["contacts"]> = {
+          booking_system: c.booking_system ?? "heeft", booking_system_name: c.booking_system_name ?? r.system_name.slice(0, 60),
+          booking_system_note: c.booking_system_note ?? r.note, pitch: c.pitch ?? r.pitch, location: c.location ?? r.location,
+          industry: c.industry ?? r.industry, source_url: c.source_url ?? r.source_url,
+        };
+        fills.push([c, fill]);
+        continue;
+      }
+      const c: Tables["contacts"] = {
+        ...(DEFAULTS.contacts as Tables["contacts"]), id: crypto.randomUUID(), created_at: now, name: r.name.trim(),
+        industry: r.industry, location: r.location, pitch: r.pitch, source_url: r.source_url, source_status: "Heeft systeem",
+        booking_system: "heeft", booking_system_name: r.system_name.slice(0, 60), booking_system_note: r.note,
+      };
+      pool.push(c);
+      newContacts.push(c);
+      newDeals.push({
+        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: now, stage_changed_at: now, stage_since_estimated: false,
+        contact_id: c.id, stage: "prospect", service: r.service,
+      });
+    }
+    for (const [c, fill] of fills) Object.assign(c, fill);
+    this.store.contacts.push(...newContacts);
+    this.store.deals.push(...newDeals);
+    return { inserted: newContacts.length, existing };
   }
 
   async importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult> {

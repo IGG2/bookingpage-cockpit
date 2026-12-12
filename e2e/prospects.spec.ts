@@ -171,3 +171,36 @@ test("mobiel: import en WhatsApp-paneel passen binnen 375px", async ({ page, req
   await expect(kaart.getByRole("link", { name: "Open in WhatsApp" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("Excel-import: salons met boekingssysteem → Prospects + tabje Heeft een systeem, met notitie per salon", async ({ page, request }) => {
+  await reset(request, "empty");
+  await page.goto("/pipeline");
+  const panel = await preview(page, BASE);
+  await panel.getByRole("button", { name: "5 prospects importeren" }).click();
+  await expect(panel.getByRole("status")).toContainText("5 nieuw toegevoegd.");
+
+  // Na de prospect-import herkent de voorvertoning van het salons-tabblad de bestaande contacten.
+  const sys = panel.getByTestId("systeem-voorvertoning");
+  await expect(sys.getByTestId("systeem-aantal-nieuw")).toHaveText("3 nieuw");
+  await expect(sys.getByTestId("systeem-aantal-bestaand")).toHaveText("2 bestaand");
+  await expect(sys.getByTestId("systeem-aantal-ongeldig")).toHaveText("2 ongeldig");
+  await expect(sys.getByTestId("systeem-lijst-nieuw")).toContainText("Glanslab Fictief · Fresha");
+  await expect(sys.getByTestId("systeem-lijst-ongeldig")).toContainText("Salon Zonder Systeem: Systeem ontbreekt");
+  await sys.getByRole("button", { name: "5 salons met systeem verwerken" }).click();
+  await expect(panel.getByRole("status")).toHaveText("3 salons met systeem toegevoegd. 2 stonden al in Cockpit; alleen ontbrekende systeemgegevens zijn aangevuld. 2 ongeldige rijen overgeslagen.");
+
+  await page.getByTestId("tab-systeem").click();
+  await expect(page).toHaveURL(/tab=systeem/);
+  await expect(page.getByTestId("tab-systeem")).toContainText("5");
+  await expect(page.locator("article")).toHaveCount(5);
+  const glans = card(page, "Glanslab Fictief");
+  await expect(glans).toHaveAttribute("data-stage", "prospect");
+  await expect(glans.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (Fresha)");
+  await expect(glans.getByTestId("systeem-notitie")).toContainText("Notitie: Fresha — bewezen (eigen Fresha-profiel). Fresha-score 4,8 uit 12 reviews.");
+  await expect(glans.getByTestId("systeem-notitie")).toContainText("Over het systeem: Fresha: vanaf $19,95/mnd");
+  // Bestaande prospect: fase blijft, systeem en notitie zijn aangevuld.
+  const kam = card(page, "Barbershop De Kam");
+  await expect(kam.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (Setmore)");
+  await expect(kam.getByTestId("systeem-notitie")).toContainText("Setmore: gratis tot 4 gebruikers");
+  await expect(card(page, "Kapsalon Morgenrood").getByTestId("bron")).toHaveAttribute("href", "https://gids.example/plaatsen/kapsalon-morgenrood/");
+});

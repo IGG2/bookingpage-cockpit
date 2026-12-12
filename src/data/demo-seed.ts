@@ -18,7 +18,7 @@ export async function seedDemo(repo: MemoryRepo) {
   const bloom = await c("Studio Bloom", "Schoonheidssalon", "instagram");
   const serene = await c("Spa Serene", "Spa", "whatsapp", "+597 555 0191");
   await repo.update("contacts", glow, { booking_system: "geen" });
-  await repo.update("contacts", bloom, { booking_system: "heeft", booking_system_name: "eigen app" });
+  await repo.update("contacts", bloom, { booking_system: "heeft", booking_system_name: "Fresha", booking_system_note: "Fresha (bewezen, eigen profiel). Fresha-score 4,7 uit 18 reviews. Pitch-hoek: Overstap-kans (weinig Fresha-reviews)." });
   await repo.update("contacts", serene, { booking_system: "geen" });
 
   await repo.insert("deals", { contact_id: glow, service: "booking", value_cents: 450000, currency: "SRD", stage: "offerte", probability: 60, next_action: "Offerte nabellen", next_action_date: d(-1), expected_close: d(10) });

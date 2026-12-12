@@ -65,7 +65,7 @@ test("segment: filter op boekingssysteem en andere pitch; segment instellen per 
   await page.getByTestId("segment-heeft").click();
   await expect(page.locator("article")).toHaveCount(1);
   const bloom = card(page, "Studio Bloom");
-  await expect(bloom.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (eigen app)");
+  await expect(bloom.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (Fresha)");
   await expect(bloom.getByTestId("segment-aanpak")).toContainText("Pitch: overstappen of aanvullen");
 
   await page.getByTestId("segment-alle").click();

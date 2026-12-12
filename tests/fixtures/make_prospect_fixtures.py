@@ -59,6 +59,39 @@ UPDATE = [
 ]
 
 
+SALON_HEADER = ["#", "Salon", "Plaats", "Wijk / adres", "Type", "Systeem", "Bewijs", "Fresha-rating", "Reviews",
+                "Link / bron", "Aanname medewerkers (pas aan)", "Abonnement p/m USD (schatting)",
+                "Nieuwe-klant fee p/m USD (schatting)", "Totaal p/m USD (schatting)", "Totaal p/m SRD (schatting)",
+                "Pitch-hoek", "Opmerking"]
+# Fictieve salons met een boekingssysteem; links op .example. Rij 3 en 4 bestaan al in de prospectlijst.
+SALONS = [
+    [1, "Glanslab Fictief", "Paramaribo", "Fictiefstraat 1", "Nagels", "Fresha", "Bewezen (eigen Fresha-profiel)", 4.8, 12,
+     "https://www.fresha.example/a/glanslab-fictief", 2, 29.9, 6, 35.9, 1362.05, "Overstap-kans (weinig Fresha-reviews)", None],
+    [2, "Grote Salon Fictief", "Paramaribo", "Voorbeeldlaan 9", "Haar/beauty", "Fresha", "Bewezen (eigen Fresha-profiel)", 4.9, 640,
+     "https://www.fresha.example/a/grote-salon-fictief", 5, 74.75, 18, 92.75, 3518.94, "Upsell website/merk (niet overstappen)",
+     "Grootste fictieve account"],
+    [3, "Barbershop De Kam (2e profiel)", "Wanica", "Onbekend", "Barber", "Setmore", "Bewezen (eigen contact)", None, None,
+     "(WhatsApp auto-antwoord met Setmore-link)", 1, 0, 0, 0, 0, "Overstap-gesprek", "Staat al in prospectlijst (FX003)"],
+    [4, "Kapsalon Morgenrood", "Paramaribo", "Proefweg 4", "Haar", "Goldie", "Waarschijnlijk (gidslink)", None, None,
+     "https://gids.example/plaatsen/kapsalon-morgenrood/", 1, 19.99, 0, 19.99, 758.42, "Overstap-gesprek", None],
+    [5, "Onbekend Boekhuis", "Paramaribo?", "Onbekend", "Onbekend", "Onbekend (eigen boekingspagina)", "Gemeld, niet gecontroleerd",
+     None, None, "(eigen WhatsApp-gesprek)", None, None, None, None, None, "Overstap-gesprek", "Zei zelf al een boekingspagina te hebben"],
+    # Ongeldig
+    [6, "Salon Zonder Systeem", "Paramaribo", None, "Beauty", None, None, None, None, None, None, None, None, None, None, None, None],
+    [7, "Glanslab Fictief", "Paramaribo", None, "Nagels", "Fresha", None, None, None, None, None, None, None, None, None, None, None],
+]
+
+
+def salons_only(path):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Salons met boekingssysteem"
+    ws.append(SALON_HEADER)
+    for r in SALONS:
+        ws.append(r)
+    wb.save(path)
+
+
 def workbook(rows, path):
     wb = Workbook()
     dash = wb.active
@@ -75,12 +108,16 @@ def workbook(rows, path):
     for _ in range(20):  # lege, opgemaakte rijen zoals in het echte bestand
         ws.append([None] * len(HEADER))
     salons = wb.create_sheet("Salons met boekingssysteem")
-    salons.append(["#", "Salon", "Plaats", "Systeem"])
-    salons.append([1, "Fictieve Salon Met Systeem", "Paramaribo", "Fresha"])
+    salons.append(SALON_HEADER)
+    for r in SALONS:
+        salons.append(r)
+    for _ in range(5):
+        salons.append([None] * len(SALON_HEADER))
     wb.save(path)
 
 
 here = Path(__file__).parent
 workbook(BASE, here / "prospects-fictief.xlsx")
 workbook(UPDATE, here / "prospects-fictief-update.xlsx")
+salons_only(here / "salons-fictief.xlsx")
 print("ok")

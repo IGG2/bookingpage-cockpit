@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
+import { systemInfo } from "@/lib/system-prospects";
 import { updateContactSegmentAction, updateDealAction } from "@/data/actions";
 import { SEGMENT_APPROACH } from "@/lib/pitch";
 import { BOOKING_SYSTEM_LABELS, BOOKING_SYSTEMS, type BookingSystem } from "@/lib/types";
@@ -131,13 +132,20 @@ function SegmentApproach({ deal }: { deal: D }) {
   const [pending, start] = useTransition();
   const seg = deal.contact_booking_system ?? "onbekend";
   const a = SEGMENT_APPROACH[seg];
+  const info = seg === "heeft" ? systemInfo(deal.contact_booking_system_name) : null;
   const setSeg = (v: string) => start(async () => {
     await updateContactSegmentAction(deal.contact_id, { booking_system: (v || null) as BookingSystem | null });
   });
   return (
-    <details className="text-xs rounded-lg border border-line p-2" data-testid="segment-aanpak">
+    <details className="text-xs rounded-lg border border-line p-2" data-testid="segment-aanpak" open={seg === "heeft"}>
       <summary className="cursor-pointer">{a.title}</summary>
       <ul className="mt-1 list-disc pl-4 text-muted">{a.points.map((p) => <li key={p}>{p}</li>)}</ul>
+      {seg === "heeft" && (deal.contact_booking_system_note || info) && (
+        <div className="mt-2 space-y-1 rounded-md bg-fuchsia-50 p-2 text-fuchsia-950" data-testid="systeem-notitie">
+          {deal.contact_booking_system_note && <p><strong>Notitie:</strong> {deal.contact_booking_system_note}</p>}
+          {info && <p className="text-fuchsia-900/80"><strong>Over het systeem:</strong> {info}</p>}
+        </div>
+      )}
       <label className="mt-2 block text-muted">Boekingssysteem
         <select aria-label={`Boekingssysteem ${deal.contact_name}`} defaultValue={deal.contact_booking_system ?? ""} disabled={pending}
           onChange={(e) => setSeg(e.target.value)} className="input mt-1 py-1">

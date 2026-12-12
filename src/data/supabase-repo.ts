@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { ImportedProspect, ImportedSystem, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
@@ -47,6 +47,9 @@ export class SupabaseRepo implements Repo {
   /** Eén RPC = één transactie; RLS en lidmaatschap worden in de database gecontroleerd. */
   async importProspects(rows: ImportedProspect[]) {
     return this.check(await this.sb.rpc("import_prospects", { p_workspace: this.ws, p_rows: rows })) as ProspectImportResult;
+  }
+  async importSystemProspects(rows: ImportedSystem[]) {
+    return this.check(await this.sb.rpc("import_system_prospects", { p_workspace: this.ws, p_rows: rows })) as ProspectImportResult;
   }
   async listIntakeKeys() {
     return this.check(await this.sb.from("intake_keys").select("id, label, key_prefix, created_at, revoked_at, last_used_at")

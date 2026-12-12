@@ -1,5 +1,6 @@
 import { normalizePhone } from "@/lib/phone";
 import { classifyProspects, type ParsedProspects } from "@/lib/prospects";
+import { classifySystems, type ParsedSystems } from "@/lib/system-prospects";
 import { dealMoney } from "@/lib/deal-money";
 import { latestRate } from "@/lib/money";
 import { reminderState } from "@/lib/reminders";
@@ -78,7 +79,7 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
         contact_instagram: c?.instagram ?? null, contact_website: c?.website ?? null,
         contact_source_url: c?.source_url ?? null, contact_source_checked_on: c?.source_checked_on ?? null,
         contact_origin: c?.origin ?? null, contact_location: c?.location ?? null,
-        contact_booking_system: c?.booking_system ?? null, contact_booking_system_name: c?.booking_system_name ?? null,
+        contact_booking_system: c?.booking_system ?? null, contact_booking_system_name: c?.booking_system_name ?? null, contact_booking_system_note: c?.booking_system_note ?? null,
         /** Kanaal van het laatste uitgaande contactmoment (voor "Benaderd via …"). */
         contact_last_out_channel: [...(touchesBy.get(d.contact_id) ?? [])].filter((t) => t.direction === "uit").sort((a, b) => b.at.localeCompare(a.at))[0]?.channel ?? null,
         wait: reminderState(d.stage, touchesBy.get(d.contact_id) ?? [], now),
@@ -103,5 +104,21 @@ export async function importProspects(repo: Repo, parsed: ParsedProspects) {
     return rest;
   });
   const result = rows.length ? await repo.importProspects(rows) : { inserted: 0, existing: 0 };
+  return { ...result, invalid: parsed.invalid.length };
+}
+
+/** Voorvertoning van het tabblad "Salons met boekingssysteem": niets wordt opgeslagen. */
+export async function previewSystemProspects(repo: Repo, parsed: ParsedSystems) {
+  return classifySystems(parsed, await repo.list("contacts"));
+}
+
+/** Importeert alle geldige salonrijen in één atomaire stap; bestaande contacten krijgen alleen ontbrekende systeemgegevens. */
+export async function importSystemProspects(repo: Repo, parsed: ParsedSystems) {
+  const rows = parsed.rows.map((r) => {
+    const { row, ...rest } = r;
+    void row;
+    return rest;
+  });
+  const result = rows.length ? await repo.importSystemProspects(rows) : { inserted: 0, existing: 0 };
   return { ...result, invalid: parsed.invalid.length };
 }

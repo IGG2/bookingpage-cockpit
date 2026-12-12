@@ -43,7 +43,7 @@ export type Contact = {
   website: string | null; whatsapp_ok: boolean | null; source_url: string | null; source_checked_on: string | null;
   origin: "intake" | null;
   /** Segment: heeft de zaak al een boekings-/bestelsysteem? null = onbekend. */
-  booking_system: BookingSystem | null; booking_system_name: string | null;
+  booking_system: BookingSystem | null; booking_system_name: string | null; booking_system_note: string | null;
 };
 export type Deal = {
   id: string; contact_id: string; service: ServiceType | null; value_cents: number; currency: Currency;

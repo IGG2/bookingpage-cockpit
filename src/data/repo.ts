@@ -1,4 +1,5 @@
 import type { ProspectRow } from "@/lib/prospects";
+import type { SystemRow } from "@/lib/system-prospects";
 import type { Contact, Deal, FxRate, Goal, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
@@ -9,6 +10,7 @@ export type Table = keyof Tables;
 export type NewRow<T extends Table> = Omit<Partial<Tables[T]>, "id">;
 export type IntakeKeyInfo = { id: string; label: string; key_prefix: string; created_at: string; revoked_at: string | null; last_used_at: string | null };
 export type ImportedProspect = Omit<ProspectRow, "row">;
+export type ImportedSystem = Omit<SystemRow, "row">;
 export type ProspectImportResult = { inserted: number; existing: number };
 export type ImportedTask = Pick<Task, "title" | "workstream" | "status" | "priority" | "due_date" | "next_step" | "source_url"> & { import_key: string };
 
@@ -21,6 +23,8 @@ export interface Repo {
   importTasks(tasks: ImportedTask[]): Promise<number>;
   /** Atomair: alle nieuwe contacten + deals of niets. Bestaande (nummer/bron-ID) worden alleen aangevuld. */
   importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult>;
+  /** Atomair: salons met een boekingssysteem (zonder nummer). Bestaande (bron-ID/link/naam) worden alleen aangevuld. */
+  importSystemProspects(rows: ImportedSystem[]): Promise<ProspectImportResult>;
   /** Intakesleutels van deze werkruimte, zonder hash. */
   listIntakeKeys(): Promise<IntakeKeyInfo[]>;
   /** Trekt de actieve sleutel in en bewaart de hash van de nieuwe (max. één actief). */

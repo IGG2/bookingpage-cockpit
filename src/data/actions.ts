@@ -6,7 +6,7 @@ import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
 import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
 import { newIntakeToken } from "./intake";
-import { readProspectFile } from "./prospect-file";
+import { readProspectFile, readProspectWorkbook } from "./prospect-file";
 import * as svc from "./service";
 import { z } from "zod";
 
@@ -21,20 +21,36 @@ export async function quickAddLeadAction(input: QuickAddLead) {
   return r;
 }
 
-/** Voorvertoning van een Excel-prospectlijst: niets wordt opgeslagen. */
+/** Voorvertoning van een Excel-prospectlijst (Prospects + Salons met boekingssysteem): niets wordt opgeslagen. */
 export async function previewProspectsAction(fd: FormData) {
   const file = fd.get("file");
   if (!(file instanceof Blob)) return { error: "Kies een Excel-bestand (.xlsx)." };
-  const parsed = await readProspectFile(file);
-  if ("error" in parsed) return { error: parsed.error };
-  const p = await svc.previewProspects(await getRepo(), parsed);
-  const brief = (r: (typeof p.new)[number]) => ({ row: r.row, source_id: r.source_id, name: r.name, stage: r.stage, priority: r.priority });
-  return {
-    sheet: parsed.sheet,
-    new: p.new.map(brief),
-    existing: p.existing.map((r) => ({ ...brief(r), contact_name: r.contact_name, match: r.match })),
-    invalid: p.invalid,
-  };
+  const wb = await readProspectWorkbook(file);
+  if ("error" in wb) return { error: wb.error };
+  const repo = await getRepo();
+  let prospects = null;
+  if (!("error" in wb.prospects)) {
+    const p = await svc.previewProspects(repo, wb.prospects);
+    const brief = (r: (typeof p.new)[number]) => ({ row: r.row, source_id: r.source_id, name: r.name, stage: r.stage, priority: r.priority });
+    prospects = {
+      sheet: wb.prospects.sheet,
+      new: p.new.map(brief),
+      existing: p.existing.map((r) => ({ ...brief(r), contact_name: r.contact_name, match: r.match })),
+      invalid: p.invalid,
+    };
+  }
+  let systems = null;
+  if (wb.systems) {
+    const s = await svc.previewSystemProspects(repo, wb.systems);
+    const brief = (r: (typeof s.new)[number]) => ({ row: r.row, name: r.name, system_name: r.system_name, note: r.note });
+    systems = {
+      sheet: wb.systems.sheet,
+      new: s.new.map(brief),
+      existing: s.existing.map((r) => ({ ...brief(r), contact_name: r.contact_name, match: r.match })),
+      invalid: s.invalid,
+    };
+  }
+  return { prospects, systems };
 }
 
 /** Importeert het bestand opnieuw ingelezen op de server (de voorvertoning wordt niet vertrouwd). */
@@ -45,6 +61,22 @@ export async function importProspectsAction(fd: FormData) {
   if ("error" in parsed) return { error: parsed.error };
   try {
     const r = await svc.importProspects(await getRepo(), parsed);
+    done();
+    return r;
+  } catch {
+    return { error: "Importeren is mislukt; er is niets opgeslagen. Probeer het opnieuw." };
+  }
+}
+
+/** Importeert het tabblad "Salons met boekingssysteem" als prospects in het segment "heeft een systeem". */
+export async function importSystemProspectsAction(fd: FormData) {
+  const file = fd.get("file");
+  if (!(file instanceof Blob)) return { error: "Kies een Excel-bestand (.xlsx)." };
+  const wb = await readProspectWorkbook(file);
+  if ("error" in wb) return { error: wb.error };
+  if (!wb.systems) return { error: "Geen tabblad “Salons met boekingssysteem” gevonden." };
+  try {
+    const r = await svc.importSystemProspects(await getRepo(), wb.systems);
     done();
     return r;
   } catch {
