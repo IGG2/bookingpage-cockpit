@@ -61,8 +61,8 @@ export default async function VandaagPage() {
       <section className="space-y-5" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
       <header className="flex items-center gap-4 pb-1">
         {/* Kalendertegel zoals het Apple-kalendericoon: weekdag in rood, dag groot eronder. */}
-        <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
-          <span className="text-[11px] font-semibold leading-none text-[#ff3b30]">{format(todayDate, "EEE", { locale: nl })}</span>
+        <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-raised shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
+          <span className="text-[11px] font-semibold leading-none text-cal-red">{format(todayDate, "EEE", { locale: nl })}</span>
           <span className="font-[family-name:var(--font-display)] text-[28px] font-normal leading-[1.05] tracking-[-0.03em]">{format(todayDate, "d")}</span>
         </div>
         <div className="min-w-0">
@@ -159,7 +159,7 @@ export default async function VandaagPage() {
             {[
               { v: f.interacties, cls: "inset-0 bg-bg", pos: "top-2" },
               { v: f.gesprek, cls: "inset-5 bg-line", pos: "top-8" },
-              { v: f.offerte, cls: "inset-11 bg-black/20", pos: "top-14" },
+              { v: f.offerte, cls: "inset-11 bg-ink/20", pos: "top-14" },
               { v: f.gewonnen, cls: "inset-[4.25rem] bg-gold", pos: "" },
             ].map((c, i) => (
               <div key={i} className={`absolute rounded-full ${c.cls} grid ${i === 3 ? "place-items-center" : "justify-items-center"}`}>

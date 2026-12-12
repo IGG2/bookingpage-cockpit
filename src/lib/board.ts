@@ -20,9 +20,9 @@ export const TAB_COLORS: Record<Exclude<BoardTab, "bord">, { dot: string; border
   offerte: { dot: "bg-sys-yellow", border: "border-sys-yellow", soft: "bg-sys-yellow/[0.09]" },
   saldo: { dot: "bg-sys-orange", border: "border-sys-orange", soft: "bg-sys-orange/[0.07]" },
   gewonnen: { dot: "bg-sys-green", border: "border-sys-green", soft: "bg-sys-green/[0.07]" },
-  verloren: { dot: "bg-black/25", border: "border-black/25", soft: "bg-black/[0.035]" },
+  verloren: { dot: "bg-ink/25", border: "border-ink/25", soft: "bg-ink/[0.04]" },
 };
-export const WAIT_COLORS = { wacht: "bg-sys-orange/15! text-[#9a5300]!", herinnering: "bg-sys-orange/30! text-[#8a3f00]!", te_laat: "bg-danger! text-white!" } as const;
+export const WAIT_COLORS = { wacht: "bg-sys-orange/15! text-on-orange!", herinnering: "bg-sys-orange/30! text-on-orange!", te_laat: "bg-danger! text-white!" } as const;
 
 export type BoardDeal = {
   stage: DealStage; wait: WaitState | null; outstanding_cents: number; received_cents: number;

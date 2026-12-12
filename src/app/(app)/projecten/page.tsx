@@ -34,7 +34,7 @@ export default async function ProjectenPage() {
           {PROJECT_STAGES.map((stage) => {
             const col = projects.filter((p) => p.stage === stage);
             return (
-              <section key={stage} data-testid={`fase-${stage}`} className="min-w-[260px] w-[260px] shrink-0 snap-start bg-white/50 rounded-2xl p-2">
+              <section key={stage} data-testid={`fase-${stage}`} className="min-w-[260px] w-[260px] shrink-0 snap-start bg-ink/[0.04] rounded-2xl p-2">
                 <h2 className="px-2 py-1 text-sm font-medium flex justify-between">{PROJECT_STAGE_LABELS[stage]}<span className="text-muted">{col.length}</span></h2>
                 <div className="space-y-2">
                   {col.map((p) => {

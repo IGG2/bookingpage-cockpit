@@ -47,16 +47,16 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
         <span className="text-muted whitespace-nowrap tabular-nums">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
       </div>
       <div className="flex flex-wrap gap-1" data-testid="status-badges">
-        {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-sys-indigo/12! text-[#3634a3]!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
+        {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-sys-indigo/12! text-on-indigo!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
         {w && <span className={`pill ${WAIT_COLORS[w.level]}`} data-testid="wacht-badge">{w.days === 0 ? "Wacht op reactie · vandaag" : `Wacht ${w.days} ${w.days === 1 ? "dag" : "dagen"}`}{w.reminders ? ` · ${w.reminders}× herinnerd` : ""}</span>}
         {open && (deal.stage_since_estimated
           ? <span className="pill italic" title="Benadering: de exacte ingangsdatum van deze fase is onbekend (gerekend vanaf aanmaken)" data-testid="dagen-in-fase">≈{daysInStage}d in fase</span>
           : <span className="pill" title="Dagen in deze fase" data-testid="dagen-in-fase">{daysInStage}d in fase</span>)}
-        {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-sys-purple/12! text-[#7a2a9e]!" : "bg-sys-blue/10! text-[#0058b8]!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
+        {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-sys-purple/12! text-on-purple!" : "bg-sys-blue/10! text-on-blue!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
       </div>
       {(deal.service || deal.contact_priority || deal.contact_phase) && (
         <div className="flex flex-wrap gap-1">
-          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/25! text-[#8a4b00]!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
+          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/25! text-on-orange!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
           {deal.service && <span className="pill">{SERVICE_LABELS[deal.service]}</span>}
           {deal.contact_phase && <span className="pill text-muted">{deal.contact_phase}</span>}
         </div>

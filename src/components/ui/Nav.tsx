@@ -33,12 +33,12 @@ export function Nav() {
   const path = usePathname();
   return (
     <nav aria-label="Hoofdmenu"
-      className="fixed bottom-0 inset-x-0 z-20 flex justify-around border-t border-black/10 bg-white/80 px-1 pt-1.5
+      className="fixed bottom-0 inset-x-0 z-20 flex justify-around border-t border-ink/10 bg-chrome px-1 pt-1.5
                  pb-[max(0.4rem,env(safe-area-inset-bottom))] backdrop-blur-xl backdrop-saturate-150
                  md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:justify-start md:gap-0.5 md:border-t-0 md:border-r
-                 md:bg-white/55 md:px-3 md:pt-6 md:pb-4">
+                 md:bg-chrome md:px-3 md:pt-6 md:pb-4">
       <div className="mb-6 hidden items-center gap-2.5 px-2.5 md:flex">
-        <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-gradient-to-b from-[#2b8cff] to-accent text-[17px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.15)]">b</span>
+        <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-gradient-to-b from-[#3d97ff] to-accent text-[17px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.15)]">b</span>
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-[-0.02em]">Cockpit</div>
           <div className="text-xs text-muted">bookingpage.sr</div>
@@ -50,7 +50,7 @@ export function Nav() {
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
             className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-1 py-0.5 text-[10px] font-medium tracking-normal transition-colors
               md:flex-row md:gap-2.5 md:px-2.5 md:py-[7px] md:text-[14px] md:font-normal md:tracking-[-0.01em]
-              ${active ? "text-accent md:bg-black/[0.07] md:text-ink md:font-medium" : "text-[#8e8e93] md:text-ink/85 md:hover:bg-black/[0.04]"}
+              ${active ? "text-accent md:bg-ink/[0.08] md:text-ink md:font-medium" : "text-sys-gray md:text-ink/85 md:hover:bg-ink/[0.05]"}
               ${i.href === "/koppelingen" ? "hidden md:flex" : ""}`}>
             <Icon name={i.icon} className={`size-6 md:size-[18px] ${active ? "text-accent" : "md:text-accent"}`} />
             {i.label}
