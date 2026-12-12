@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { isDemo } from "@/lib/env";
-import type { IntakeItemIn, IntakeResult } from "@/lib/intake";
+import type { IntakeItemIn, IntakeReport, IntakeResult } from "@/lib/intake";
 import { getRepo } from "./index";
 import type { MemoryRepo } from "./memory-repo";
 
@@ -39,14 +39,14 @@ export function pickIntakeResult(body: unknown): IntakeResult | null {
 export const edgeIntakeUrl = (supabaseUrl: string) => `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/prospect-intake`;
 
 /**
- * Voert de intake uit voor de werkruimte die bij de sleutel hoort. Met een lege lijst controleert dit alleen de
- * sleutel (401 vs. 422). Demo: lokaal in het geheugen. Productie: de Supabase Edge Function prospect-intake, met
+ * Voert de intake uit voor de werkruimte die bij de sleutel hoort. Met een lege lijst zonder verslag controleert dit
+ * alleen de sleutel (401 vs. 422); een lege lijst mét verslag is een run met nul aangeleverde prospects. Demo: lokaal in het geheugen. Productie: de Supabase Edge Function prospect-intake, met
  * alleen dezelfde beperkte bpi_-bearer; Vercel heeft geen database-credential voor deze route.
  */
-export async function runIntake(token: string, items: IntakeItemIn[], fetcher: typeof fetch = fetch): Promise<IntakeOutcome> {
+export async function runIntake(token: string, items: IntakeItemIn[], fetcher: typeof fetch = fetch, report?: IntakeReport): Promise<IntakeOutcome> {
   try {
     if (isDemo()) {
-      const r = ((await getRepo()) as MemoryRepo).intakeByHash(hashIntakeToken(token), items);
+      const r = ((await getRepo()) as MemoryRepo).intakeByHash(hashIntakeToken(token), items, new Date(), report);
       if (r === "unauthorized") return { kind: "unauthorized" };
       if (r === "invalid_batch") return { kind: "invalid" };
       return { kind: "ok", result: r };
@@ -54,7 +54,7 @@ export async function runIntake(token: string, items: IntakeItemIn[], fetcher: t
     const res = await fetcher(edgeIntakeUrl(process.env.NEXT_PUBLIC_SUPABASE_URL!), {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20_000),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ prospects: items }),
+      body: JSON.stringify(report ? { prospects: items, verslag: report } : { prospects: items }),
     });
     if (res.status === 401) return { kind: "unauthorized" };
     if (res.status === 422 || res.status === 400) return { kind: "invalid" };

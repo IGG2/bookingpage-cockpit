@@ -1,6 +1,6 @@
 "use client";
-import { useState, useTransition } from "react";
-import { logTouchpointAction } from "@/data/actions";
+import { useState } from "react";
+import { dealTarget, LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import type { DashboardData } from "@/data/service";
 import { REMINDER_NOTE, reminderDraftLink, reminderDue, reminderMessage } from "@/lib/reminders";
 import { CHANNEL_LABELS, type DealStage } from "@/lib/types";
@@ -14,7 +14,6 @@ type D = DashboardData["deals"][number];
 export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, s: DealStage) => void }) {
   const w = deal.wait;
   const [text, setText] = useState(() => reminderMessage({ ...deal, booking_system: deal.contact_booking_system }, (w?.reminders ?? 0) + 1));
-  const [pending, start] = useTransition();
   if (!w || (!reminderDue(w) && !w.giveUp)) return null;
   // Openen van het concept legt niets vast en verstuurt niets; dat blijven twee bewuste acties van Imardio.
 
@@ -29,9 +28,6 @@ export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, 
 
   const channel = w.channel;
   const link = reminderDraftLink(channel, deal, text);
-  const sent = () => start(async () => {
-    await logTouchpointAction({ contactId: deal.contact_id, channel, direction: "uit", note: `${REMINDER_NOTE} (${w.reminders + 1})`, replied: false });
-  });
 
   return (
     <div className={`rounded-xl border p-2 text-xs space-y-1 ${w.level === "te_laat" ? "border-red-300 bg-red-50" : "border-orange-300 bg-orange-50"}`} data-testid="herinnering">
@@ -43,7 +39,8 @@ export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, 
         ? <a href={link} target={channel === "whatsapp" ? "_blank" : undefined} rel="noopener noreferrer" className="btn-primary block text-center">Concept openen in {channel === "whatsapp" ? "WhatsApp" : "e-mail"}</a>
         : <p className="text-muted">Laatste contact via {CHANNEL_LABELS[channel]}. Gebruik de tekst hierboven voor je opvolging.</p>}
       {link && <p className="text-muted">Opent alleen het concept. Verstuur het bericht en leg het contactmoment daarna vast.</p>}
-      <button type="button" className="btn-ghost w-full" disabled={pending} onClick={sent}>Verstuurd? Herinnering vastleggen</button>
+      <LogTouchpoint small label="Verstuurd? Herinnering vastleggen" defaultChannel={channel} targets={[dealTarget(deal)]}
+        fixedNote={`${REMINDER_NOTE} (${w.reminders + 1})`} />
     </div>
   );
 }

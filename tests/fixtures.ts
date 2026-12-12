@@ -29,5 +29,5 @@ export const project = (p: Partial<Project> = {}): Project => ({
 });
 export const touch = (p: Partial<Touchpoint> = {}): Touchpoint => ({
   id: id(), contact_id: "c1", channel: "whatsapp", direction: "uit", note: null, replied: false,
-  at: "2026-12-01T12:00:00Z", ...p,
+  at: "2026-12-01T12:00:00Z", deal_id: null, client_ref: null, ...p,
 });

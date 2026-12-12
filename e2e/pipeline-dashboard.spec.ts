@@ -40,6 +40,10 @@ test("Wacht op reactie: oudste eerst, kleurcode, herinnering met één klik klaa
   // Concept openen legt niets vast; pas "Verstuurd? Herinnering vastleggen" doet dat en start de wachttijd opnieuw.
   await expect(glow.getByTestId("herinnering")).toContainText("Opent alleen het concept");
   await glow.getByRole("button", { name: "Verstuurd? Herinnering vastleggen" }).click();
+  const dlg = page.getByTestId("contactmoment-venster");
+  await expect(dlg.getByLabel("Volgende actie")).toHaveValue("Offerte nabellen"); // concrete actie blijft staan
+  await dlg.getByRole("button", { name: "Opslaan" }).click();
+  await expect(dlg).toBeHidden();
   await expect(glow.getByTestId("wacht-badge")).toHaveText("Wacht op reactie · vandaag · 1× herinnerd");
   await expect(glow.getByTestId("herinnering")).toHaveCount(0);
   await page.goto("/outreach");

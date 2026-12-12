@@ -2,6 +2,9 @@ import { formatInTimeZone } from "date-fns-tz";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { Deal, Project } from "./types";
 
+/** Directe link naar de Pipeline-kaart van deze deal (opent de kaart bovenaan, ook op mobiel). */
+export const dealHref = (id: string) => `/pipeline?kaart=${encodeURIComponent(id)}#${id}`;
+
 export const TZ = "America/Paramaribo";
 
 export type TodayItem = { kind: "followup" | "geen_stap" | "deadline"; title: string; detail: string; overdue: boolean; href: string; sortKey: string };
@@ -17,7 +20,7 @@ export function todayItems(deals: DealWithContact[], projects: Project[], now: D
   for (const d of deals) {
     if (d.stage === "gewonnen" || d.stage === "verloren") continue;
     if (!d.next_action_date) {
-      items.push({ kind: "geen_stap", title: `${d.contact_name} opvolgen`, detail: "Geen volgende stap", overdue: true, href: `/pipeline#${d.id}`, sortKey: "0000" });
+      items.push({ kind: "geen_stap", title: `${d.contact_name} opvolgen`, detail: "Geen volgende stap", overdue: true, href: dealHref(d.id), sortKey: "0000" });
       continue;
     }
     if (d.next_action_date > today) continue;
@@ -26,7 +29,7 @@ export function todayItems(deals: DealWithContact[], projects: Project[], now: D
       const days = differenceInCalendarDays(parseISO(today), parseISO(localDay(new Date(d.last_touch_at), tz)));
       detail = `Offerte verstuurd, al ${days} dagen geen reactie`;
     }
-    items.push({ kind: "followup", title: `${d.contact_name} opvolgen`, detail, overdue: d.next_action_date < today, href: `/pipeline#${d.id}`, sortKey: d.next_action_date });
+    items.push({ kind: "followup", title: `${d.contact_name} opvolgen`, detail, overdue: d.next_action_date < today, href: dealHref(d.id), sortKey: d.next_action_date });
   }
 
   const weekEnd = format(addDays(parseISO(today), 7), "yyyy-MM-dd");

@@ -2,6 +2,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
 import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
+import { dealTarget, type MomentTarget } from "@/lib/contact-moment";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { responseRateByChannel } from "@/lib/outreach";
 import { TZ } from "@/lib/today";
@@ -13,13 +14,22 @@ export default async function OutreachPage() {
   const data = await getDashboardData(await getRepo());
   const names = new Map(data.contacts.map((c) => [c.id, c.name]));
   const rates = responseRateByChannel(data.touchpoints);
+  // Per contact de meest recente open deal: daarvoor bevestig je in het venster fase en vervolgactie.
+  const openDeal = new Map<string, (typeof data.deals)[number]>();
+  for (const d of [...data.deals].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    if (d.stage !== "gewonnen" && d.stage !== "verloren") openDeal.set(d.contact_id, d);
+  }
+  const targets: MomentTarget[] = data.contacts.map((c) => {
+    const d = openDeal.get(c.id);
+    return d ? dealTarget(d) : { contactId: c.id, name: c.name, deal: null };
+  });
   const recent = [...data.touchpoints].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
 
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Outreach</h1>
-        <LogTouchpoint contacts={data.contacts.map((c) => ({ id: c.id, name: c.name }))} />
+        <LogTouchpoint targets={targets} />
       </header>
       {data.contacts.length === 0 ? (
         <EmptyState title="Nog geen contacten. Voeg eerst een lead toe in de Pipeline." />

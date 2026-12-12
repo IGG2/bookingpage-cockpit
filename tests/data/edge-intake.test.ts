@@ -105,3 +105,19 @@ test("Vercel runIntake: roept de Edge Function aan met dezelfde beperkte bearer 
   expect(await runIntake(TOKEN, [], boom)).toEqual({ kind: "error" });
   expect(pickIntakeResult({ ok: false })).toBeNull();
 });
+
+test("edge: run met nul prospects en verslag gaat naar de RPC (p_report); verslag zonder object is ongeldig", async () => {
+  const verslag = { focus: { bron: "Instagram-bedrijfsprofielen", wijk: "Centrum", branche: "Barbershops" }, overgeslagen: 4, bronproblemen: [{ bron: "gids.example", reden: "niet_bereikbaar" }] };
+  const zero = { dag: "2026-12-14", ontvangen: 0, nieuw: 0, dubbel: 0, limiet: 0, resterend_vandaag: 10 };
+  const rpc = fakeRpc(200, zero);
+  const r = await handle(req({ prospects: [], verslag }), env, rpc.f);
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({ ok: true, ...zero });
+  expect(JSON.parse(String(rpc.calls[0].init.body))).toEqual({ p_token: TOKEN, p_items: [], p_report: verslag });
+  // Geen verslag-object: eerst sleutelcontrole (zonder verslag), dan 422; er wordt niets vastgelegd.
+  const check = fakeRpc(400, { code: "22023" });
+  for (const b of [{ prospects: [], verslag: "x" }, { prospects: [], verslag: [] }]) {
+    expect((await handle(req(b), env, check.f)).status).toBe(422);
+  }
+  expect(check.calls.every((c) => !("p_report" in JSON.parse(String(c.init.body))))).toBe(true);
+});

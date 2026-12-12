@@ -15,24 +15,37 @@ import { sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay, todayItems } from "@/lib/today";
 import { dailyBriefing, withoutBriefed } from "@/lib/briefing";
 import { pipelineToday } from "@/lib/pipeline";
-import { TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
+import { parseWorkFilter, WORK_FILTERS, WORK_LABELS, workQueue, type WorkItem } from "@/lib/werkvoorraad";
+import { IntakeRuns } from "@/components/integrations/IntakeRuns";
+import { STAGE_LABELS, TASK_STATUS_LABELS, TASK_WORKSTREAM_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const greet = (h: number) => (h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond");
 
-export default async function VandaagPage() {
+function dueLabel(i: WorkItem, today: string) {
+  if (i.bucket === "geen_stap") return "Geen volgende stap";
+  if (i.bucket === "vandaag") return "Vandaag";
+  const n = differenceInCalendarDays(parseISO(today), parseISO(i.date!));
+  return `${n} ${n === 1 ? "dag" : "dagen"} te laat`;
+}
+
+export default async function VandaagPage({ searchParams }: { searchParams: Promise<{ werk?: string }> }) {
+  const werk = parseWorkFilter((await searchParams).werk);
   const now = new Date();
   const today = localDay(now);
   const todayDate = parseISO(today);
   const repo = await getRepo();
-  const [data, tasks] = await Promise.all([getDashboardData(repo), repo.list("tasks")]);
+  const [data, tasks, runs, keys] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys()]);
+  const queue = workQueue(data.deals, now);
+  const shownWork = queue.filter(werk);
   const rate = latestRate(data.rates, now);
 
   const briefing = dailyBriefing({ deals: data.deals, projects: data.projects, tasks }, now);
   const allItems = todayItems(data.deals, data.projects, now);
   // Klantopvolging die al als actie in de briefing staat niet herhalen; deadlines en overige klanten blijven.
-  const items = withoutBriefed(allItems, briefing);
+  // Klantopvolging staat volledig in de werkvoorraad; hier alleen projectdeadlines.
+  const items = withoutBriefed(allItems, briefing).filter((i) => i.kind === "deadline");
   const stats = taskStats(tasks, today);
   const attention = sortTasks(tasks.filter((task) => task.status !== "afgerond" && (
     task.status === "geblokkeerd" || (task.due_date !== null && task.due_date <= today)
@@ -62,7 +75,7 @@ export default async function VandaagPage() {
           <div className="grid place-items-center size-12 shrink-0 rounded-xl border border-line text-lg font-semibold">{format(todayDate, "d")}</div>
           <div className="min-w-0">
             <div className="text-sm text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</div>
-            <h1 className="text-xl md:text-2xl font-semibold">{greet(hour)} — dit is je dag.</h1>
+            <h1 className="text-xl md:text-2xl font-semibold"><span className="sr-only">Vandaag: </span>{greet(hour)} — dit is je dag.</h1>
           </div>
         </header>
         <div className="mt-4 border-t border-line pt-3">
@@ -95,12 +108,47 @@ export default async function VandaagPage() {
         </div>
       </section>
 
+      <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
+        <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{shownWork.length} {shownWork.length === 1 ? "deal" : "deals"}</span></h2>
+        <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2 text-sm" aria-label="Werkvoorraad filteren">
+          {WORK_FILTERS.map((f) => (
+            <Link key={f} href={f === "alle" ? "/vandaag#werkvoorraad" : `/vandaag?werk=${f}#werkvoorraad`} scroll={false}
+              aria-current={werk === f ? "page" : undefined} data-testid={`werk-filter-${f}`}
+              className={`pill shrink-0 min-h-9 inline-flex items-center gap-1 ${werk === f ? "bg-navy! text-white!" : ""}`}>
+              {WORK_LABELS[f]} <span className="opacity-70" data-testid={`werk-telling-${f}`}>{queue.counts[f]}</span>
+            </Link>
+          ))}
+        </nav>
+        {shownWork.length === 0 ? (
+          <p className="text-sm text-muted" data-testid="werkvoorraad-leeg">{queue.counts.alle ? `Niets in “${WORK_LABELS[werk]}”.` : "Geen achterstand in de pipeline. Tijd voor nieuwe outreach."}</p>
+        ) : (
+          <ol className="divide-y divide-line">
+            {shownWork.map((i) => (
+              <li key={i.id} data-testid="werk-item" data-bucket={i.bucket} data-prio={i.priority ?? ""}>
+                <Link href={i.href} className="flex min-h-12 items-start gap-3 rounded-lg px-1 py-2 hover:bg-bg">
+                  <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${i.bucket === "vandaag" ? "bg-gold" : "bg-danger"}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span data-title className="break-words text-sm font-medium">{i.name}</span>
+                      {i.priority && <span className={`pill text-[11px] ${i.priority === "A" ? "bg-gold/30!" : ""}`}>Prio {i.priority}</span>}
+                    </span>
+                    <span className="block break-words text-xs text-muted">{i.action ?? "Volgende stap bepalen"} · {STAGE_LABELS[i.stage]}</span>
+                    <span className={`block text-xs ${i.bucket === "vandaag" ? "text-muted" : "text-danger"}`}>{dueLabel(i, queue.today)}{i.date && i.bucket === "te_laat" ? ` (${i.date})` : ""}</span>
+                  </span>
+                  <span className="text-muted" aria-hidden>↗</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {/* Vandaag doen */}
         <section className="card md:col-span-2" data-testid="kaart-vandaag">
-          <h2 className="card-title">Vandaag doen <span className="text-muted font-normal">{items.length} items</span></h2>
+          <h2 className="card-title">Deadlines deze week <span className="text-muted font-normal">{items.length} {items.length === 1 ? "project" : "projecten"}</span></h2>
           {items.length === 0 ? (
-            <p className="text-sm text-muted">{allItems.length > 0 ? "Alles voor vandaag staat al in de dagbriefing hierboven." : "Niets op te volgen. Tijd voor nieuwe outreach."}</p>
+            <p className="text-sm text-muted">Geen projectdeadlines in de komende 7 dagen. Klantopvolging staat in de werkvoorraad.</p>
           ) : (
             <ul className="divide-y divide-line">
               {items.slice(0, 6).map((i, n) => (
@@ -118,6 +166,8 @@ export default async function VandaagPage() {
             </ul>
           )}
         </section>
+
+        <div className="md:col-span-2"><IntakeRuns runs={runs} hasActiveKey={keys.some((k) => !k.revoked_at)} now={now} /></div>
 
         {/* Omzet deze maand */}
         <section className="card" data-testid="kaart-omzet">

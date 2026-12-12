@@ -4,7 +4,9 @@ import { reset } from "./helpers";
 test("lege workspace: elke kaart toont lege staat", async ({ page, request }) => {
   await reset(request, "empty");
   await page.goto("/vandaag");
-  await expect(page.getByTestId("kaart-vandaag")).toContainText("Niets op te volgen");
+  await expect(page.getByTestId("kaart-vandaag")).toContainText("Geen projectdeadlines");
+  await expect(page.getByTestId("werkvoorraad")).toContainText("Geen achterstand in de pipeline");
+  await expect(page.getByTestId("intake-runs")).toContainText("Nog geen run ontvangen");
   await expect(page.getByTestId("kaart-omzet")).toContainText("Stel een omzetdoel in");
   await expect(page.getByTestId("kaart-funnel")).toBeVisible();
   await expect(page.getByTestId("kaart-doelen")).toContainText("Nog geen doelen");

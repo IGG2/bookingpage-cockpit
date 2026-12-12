@@ -11,7 +11,7 @@ De route kan **alleen toevoegen**. Hij geeft uitsluitend tellingen terug en lees
 | Geen databasecredential buiten Supabase | Vercel en Claude hebben geen database- of service-sleutel voor deze route. Alleen de Edge Function, die in Supabase draait, gebruikt de ingebouwde serversleutel (`SUPABASE_SECRET_KEYS.default`, anders legacy `SUPABASE_SERVICE_ROLE_KEY`), en uitsluitend voor `POST {SUPABASE_URL}/rest/v1/rpc/intake_prospects`. Die sleutel komt nooit in een response, log of ander netwerkdoel. |
 | Anon en authenticated kunnen de DB-intake niet aanroepen | `intake_prospects` is `SECURITY INVOKER` met `search_path = ''`. `EXECUTE` is ingetrokken voor `public`, `anon` en `authenticated` en alleen verleend aan de bestaande rol `service_role`. Anon krijgt voor deze feature geen tabel- of functierechten. Vastgelegd in `tests/db/migration.test.ts`. |
 | Minimale rechten voor service_role | `intake_keys`: alleen `select(id, workspace_id, key_hash, revoked_at)` en `update(last_used_at)` (die laatste is ook nodig voor `FOR UPDATE`); geen insert, geen intrekken, geen andere kolommen. Daarnaast `select, insert` op `contacts`, `insert` op `deals` en `execute` op `normalize_phone`, `website_key` en `website_canonical`. |
-| Edge Function zelf | `verify_jwt = false` voor alleen deze functie, omdat het `bpi_`-token geen JWT is. In plaats daarvan doet de functie eigen bearer-authenticatie: vorm van het token, daarna de gehashte DB-controle in de RPC. Verder: alleen POST, `Content-Type: application/json`, ≤ 32 000 bytes, exact `{"prospects":[1–10 objecten]}`. Ze voert uitsluitend de vaste RPC uit en geeft vaste, geanonimiseerde antwoorden (`niet_geautoriseerd`, `ongeldig`, `serverfout`, enz.) plus alleen gecontroleerde tellingen. Code: `supabase/functions/prospect-intake/`. |
+| Edge Function zelf | `verify_jwt = false` voor alleen deze functie, omdat het `bpi_`-token geen JWT is. In plaats daarvan doet de functie eigen bearer-authenticatie: vorm van het token, daarna de gehashte DB-controle in de RPC. Verder: alleen POST, `Content-Type: application/json`, ≤ 32 000 bytes, exact `{"prospects":[0–10 objecten], "verslag"?: {…}}` (lege lijst alleen met verslag). Ze voert uitsluitend de vaste RPC uit en geeft vaste, geanonimiseerde antwoorden (`niet_geautoriseerd`, `ongeldig`, `serverfout`, enz.) plus alleen gecontroleerde tellingen. Code: `supabase/functions/prospect-intake/`. |
 | Eén sleutel, één werkruimte | Tabel `intake_keys` bewaart per werkruimte hooguit één actieve sleutel, als **SHA-256-hash**. De functie leidt de werkruimte af uit de sleutel. Een `workspace_id` in het verzoek wordt geweigerd (strikt schema, 422). |
 | Intrekbaar | `revoked_at` zetten maakt de sleutel direct ongeldig. Een trigger verbiedt heractiveren. |
 | Atomaire rotatie | `public.rotate_intake_key(p_workspace, p_prefix, p_hash, p_label)`: `SECURITY INVOKER`, `search_path = ''`, expliciete lidcontrole (`is_member`), hetzelfde werkruimteslot als intake/import, `EXECUTE` alleen voor `authenticated`. Vorige intrekken en nieuwe hash invoegen gebeurt in één transactie: mislukt de insert, dan blijft de werkende sleutel actief. |
@@ -31,7 +31,7 @@ Authorization: Bearer bpi_<43 tekens base64url>
 Content-Type: application/json
 ```
 
-Maximaal 32 000 bytes. De body is altijd de JSON-envelope `{"prospects": [ … ]}` met 1–10 items; een kale lijst wordt geweigerd. Onbekende velden worden geweigerd, op elk niveau.
+Maximaal 32 000 bytes. De body is altijd de JSON-envelope `{"prospects": [ … ], "verslag": { … }}` met 0–10 items; een kale lijst wordt geweigerd. Onbekende velden worden geweigerd, op elk niveau. Een **lege lijst mag alleen samen met een `verslag`**: zo legt een run met nul geschikte prospects toch vast dat hij gedraaid heeft.
 
 ```json
 {
@@ -60,6 +60,24 @@ Maximaal 32 000 bytes. De body is altijd de JSON-envelope `{"prospects": [ … ]
 | `source_url` | verplicht, absolute `http(s)`-URL met domein, ≤ 2000. Openbare primaire bron. |
 | `source_checked_on` | verplicht, `YYYY-MM-DD`, niet in de toekomst en niet ouder dan 30 dagen (Paramaribo-datum). |
 | `contact` | object met minstens één van: `phone` (string ≤ 40, moet normaliseren), `email`, `instagram` (naam, geen link, hooguit één `@`), `website` (http(s), ≤ 300). `whatsapp` (boolean) alleen `true` als de bron het nummer als WhatsApp toont. Geen andere velden, geen `null`. |
+
+### Verslag (aanbevolen, verplicht bij een lege lijst)
+
+```json
+"verslag": {
+  "focus": { "bron": "Instagram-bedrijfsprofielen", "wijk": "Centrum, Zorg en Hoop, Welgelegen", "branche": "Barbershops" },
+  "overgeslagen": 6,
+  "bronproblemen": [ { "bron": "bedrijvengids.example", "reden": "niet_bereikbaar" } ]
+}
+```
+
+| Veld | Regel |
+|---|---|
+| `focus.bron`, `focus.wijk`, `focus.branche` | optioneel, 2–120 tekens, geen stuurtekens: de focus van de dag uit het wisselschema |
+| `overgeslagen` | optioneel, geheel getal 0–999: kandidaten die niet aan de eisen voldeden |
+| `bronproblemen` | optioneel, max. 10 items `{bron, reden}`; `bron` = domein of naam van de bron (2–120), `reden` = `niet_bereikbaar`, `toegang_geweigerd`, `geen_resultaten`, `verouderd` of `anders` |
+
+Elke geslaagde aanroep (200) wordt als **run** vastgelegd in `intake_runs` (tijd, dag, tellingen, focus, bronproblemen; geen contactgegevens). Cockpit toont de laatste run op Vandaag en de historie in Koppelingen, signaleert bronproblemen en meldt na 09.00 uur (Paramaribo) een uitblijvende run. Leden lezen hun eigen runs; alleen de intake-RPC (service_role) schrijft; anon en service_role lezen niets. De rechten van de `bpi_`-sleutel zijn ongewijzigd: alleen toevoegen, alleen tellingen terug.
 
 Fase (`nieuw`), volgende actie ("Kanaal en aanpak kiezen", vandaag) en werkruimte bepaalt Cockpit zelf.
 

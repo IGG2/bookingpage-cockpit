@@ -60,3 +60,34 @@ export async function seedDemo(repo: MemoryRepo) {
   await repo.insert("notes", { body: "Idee: pakket 'Klantcockpit' aanbieden aan salons met 3+ medewerkers." });
   for (const n of [-3, -2, -1]) await repo.setRoutine(d(n), true);
 }
+
+/**
+ * Operationele demo voor maandag (alleen fictieve gegevens): prioriteiten, een intake-prospect die nog op
+ * "Kanaal en aanpak kiezen" staat, een intakesleutel zonder bruikbaar geheim en twee runs (gisteren 3 nieuw,
+ * vandaag 0 nieuw met een bronprobleem).
+ */
+export async function seedWerkdag(repo: MemoryRepo) {
+  await seedDemo(repo);
+  const byName = new Map((await repo.list("contacts")).map((x) => [x.name, x.id]));
+  for (const [name, priority] of [["Salon Glow", "A"], ["Spa Serene", "A"], ["Nails by Joy", "B"], ["Coach Ray Fit", "C"], ["Lux Lashes", "B"], ["Studio Bloom", "B"]] as const) {
+    await repo.update("contacts", byName.get(name)!, { priority });
+  }
+  const now = new Date();
+  const today = localDay(now);
+  const intake = await repo.insert("contacts", {
+    name: "Fictieve Barbershop Centrum", industry: "Barbershop", location: "Paramaribo, Centrum", phone: "+597 555 0177", whatsapp_ok: true,
+    source_channel: "whatsapp", source_url: "https://social.example/fictieve.barbershop", source_checked_on: today, priority: "A",
+    pitch: "Afspraken alleen via DM; geen online agenda of prijslijst zichtbaar.", source_status: "Claude-intake", origin: "intake",
+  });
+  await repo.insert("deals", { contact_id: intake.id, stage: "nieuw", service: "booking", next_action: "Kanaal en aanpak kiezen", next_action_date: today, outreach_channel: "whatsapp", outreach_note: "Vraag naar de drukte op zaterdag." });
+  const key = { id: crypto.randomUUID(), label: "Claude-prospecting", key_prefix: "bpi_DEMO00", key_hash: "0".repeat(64), created_at: ts(-3), revoked_at: null, last_used_at: ts(0) };
+  repo.store.intake_keys.push(key);
+  const at = (daysAgo: number) => new Date(`${d(-daysAgo)}T11:04:00Z`).toISOString(); // 08:04 Paramaribo
+  repo.store.intake_runs.push(
+    { id: crypto.randomUUID(), key_id: key.id, at: at(1), dag: d(-1), ontvangen: 4, nieuw: 3, dubbel: 1, limiet: 0, overgeslagen: 5,
+      focus_bron: "Facebook-bedrijfspagina's", focus_wijk: "Uitvlugt, Livorno", focus_branche: "Make-up- en vlechtstudio's", bronproblemen: [], met_verslag: true },
+    { id: crypto.randomUUID(), key_id: key.id, at: at(0), dag: today, ontvangen: 2, nieuw: 0, dubbel: 2, limiet: 0, overgeslagen: 7,
+      focus_bron: "Instagram-bedrijfsprofielen", focus_wijk: "Centrum, Zorg en Hoop", focus_branche: "Barbershops",
+      bronproblemen: [{ bron: "bedrijvengids.example", reden: "niet_bereikbaar" }], met_verslag: true },
+  );
+}

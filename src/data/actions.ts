@@ -1,10 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { addDays, format, parseISO } from "date-fns";
-import { localDay } from "@/lib/today";
 import type { DealStage, SubscriptionStatus } from "@/lib/types";
 import { getRepo } from "./index";
-import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type QuickAddLead, type TaskIn, type TouchpointIn } from "./schemas";
+import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type ContactMomentIn, type QuickAddLead, type TaskIn } from "./schemas";
 import { newIntakeToken } from "./intake";
 import { readProspectFile } from "./prospect-file";
 import * as svc from "./service";
@@ -51,12 +49,18 @@ export async function importProspectsAction(fd: FormData) {
     return { error: "Importeren is mislukt; er is niets opgeslagen. Probeer het opnieuw." };
   }
 }
-/** inDays: volgende actie over N dagen (Surinaamse kalenderdag). */
-export async function logTouchpointAction(input: TouchpointIn & { inDays?: number }) {
-  const { inDays, ...rest } = input;
-  const nextActionDate = inDays ? format(addDays(parseISO(localDay(new Date())), inDays), "yyyy-MM-dd") : rest.nextActionDate;
-  await svc.logTouchpoint(await getRepo(), { ...rest, nextActionDate });
-  done();
+/**
+ * Contactmoment + bevestigde fase en vervolgactie in één keer. Geeft een foutmelding terug in plaats van te gooien,
+ * zodat het venster open blijft en dezelfde poging (zelfde ref) veilig opnieuw kan.
+ */
+export async function logContactMomentAction(input: ContactMomentIn): Promise<{ ok: true; herhaald: boolean } | { ok: false; error: string }> {
+  try {
+    const r = await svc.logContactMoment(await getRepo(), input);
+    done();
+    return { ok: true, herhaald: r.herhaald };
+  } catch (e) {
+    return { ok: false, error: e instanceof svc.ContactMomentError ? e.message : "Opslaan is niet gelukt; er is niets dubbel vastgelegd. Probeer het opnieuw." };
+  }
 }
 export async function moveDealAction(id: string, stage: DealStage) {
   await svc.moveDeal(await getRepo(), id, stage);

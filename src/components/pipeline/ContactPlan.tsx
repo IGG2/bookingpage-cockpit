@@ -4,7 +4,7 @@ import { updateContactSegmentAction, updateDealAction } from "@/data/actions";
 import { SEGMENT_APPROACH } from "@/lib/pitch";
 import { BOOKING_SYSTEM_LABELS, BOOKING_SYSTEMS, type BookingSystem } from "@/lib/types";
 import type { DashboardData } from "@/data/service";
-import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
+import { dealTarget, LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import { availableChannels, chosenChannel, instagramUrl, mailtoLink, PLAN_LABELS, suggestedMail, type PlanChannel } from "@/lib/contact-plan";
 import { WhatsAppPanel } from "./WhatsAppPanel";
 import { OpenAiDraft } from "./OpenAiDraft";
@@ -73,7 +73,7 @@ export function ContactPlan({ deal }: { deal: D }) {
 }
 
 function ChannelAction({ deal, channel }: { deal: D; channel: PlanChannel }) {
-  const who = [{ id: deal.contact_id, name: deal.contact_name }];
+  const who = [dealTarget(deal)];
   switch (channel) {
     case "whatsapp":
       return <WhatsAppPanel deal={deal} />;
@@ -83,18 +83,18 @@ function ChannelAction({ deal, channel }: { deal: D; channel: PlanChannel }) {
       return deal.contact_phone_e164 ? (
         <div className="space-y-1">
           <a href={`tel:${deal.contact_phone_e164}`} className="btn-ghost block text-center">Bellen</a>
-          <LogTouchpoint small label="Gebeld? Contactmoment vastleggen" defaultChannel="telefoon" contacts={who} />
+          <LogTouchpoint small label="Gebeld? Contactmoment vastleggen" defaultChannel="telefoon" targets={who} />
         </div>
       ) : null;
     case "instagram":
       return deal.contact_instagram ? (
         <div className="space-y-1">
           <a href={instagramUrl(deal.contact_instagram)} target="_blank" rel="noopener noreferrer" className="btn-ghost block text-center">Instagram-profiel openen</a>
-          <LogTouchpoint small label="Gestuurd? Contactmoment vastleggen" defaultChannel="instagram" contacts={who} />
+          <LogTouchpoint small label="Gestuurd? Contactmoment vastleggen" defaultChannel="instagram" targets={who} />
         </div>
       ) : null;
     default:
-      return <LogTouchpoint small label="Contactmoment vastleggen" defaultChannel="persoonlijk" contacts={who} />;
+      return <LogTouchpoint small label="Contactmoment vastleggen" defaultChannel="persoonlijk" targets={who} />;
   }
 }
 
@@ -121,7 +121,7 @@ function MailPanel({ deal, email }: { deal: D; email: string }) {
           <OpenAiDraft dealId={deal.id} channel="mail" onUse={setBody} />
           <a href={mailtoLink(email, subject, body)} className="btn-primary block text-center">Open e-mailconcept</a>
           <p className="text-xs text-muted">Je mailprogramma opent met dit concept. Je verstuurt zelf; Cockpit legt niets automatisch vast.</p>
-          <LogTouchpoint small label="Verstuurd? Contactmoment vastleggen" defaultChannel="mail" contacts={[{ id: deal.contact_id, name: deal.contact_name }]} />
+          <LogTouchpoint small label="Verstuurd? Contactmoment vastleggen" defaultChannel="mail" targets={[dealTarget(deal)]} />
         </div>
       )}
     </div>

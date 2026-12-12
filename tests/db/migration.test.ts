@@ -129,6 +129,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211193244_prospect_intake.sql",
     "20261212010447_pipeline_stages.sql",
     "20261212010919_pipeline_prospects.sql",
+    "20261213090000_werkbaar_maandag.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -455,7 +456,7 @@ test("DB-intake is niet direct aanroepbaar door anon of authenticated; functie i
   const fn = await db.query<{ secdef: boolean; cfg: string[] }>("select prosecdef as secdef, proconfig as cfg from pg_proc where proname = 'intake_prospects'");
   expect(fn.rows[0]).toEqual({ secdef: false, cfg: ['search_path=""'] });
   const grants = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r
-    where has_function_privilege(r.oid, 'public.intake_prospects(text, jsonb)', 'execute') and r.rolname in ('public','anon','authenticated','service_role')`);
+    where has_function_privilege(r.oid, 'public.intake_prospects(text, jsonb, jsonb)', 'execute') and r.rolname in ('public','anon','authenticated','service_role')`);
   expect(grants.rows.map((x) => x.r)).toEqual(["service_role"]);
   // service_role leest geen andere sleutelkolommen dan nodig en kan sleutels niet aanmaken of intrekken
   await db.exec("set role service_role");
@@ -575,4 +576,120 @@ test("pipeline: betaling aan deal gekoppeld (alleen dezelfde werkruimte), segmen
   await db.exec(`update contacts set booking_system = 'heeft', booking_system_name = 'eigen app' where workspace_id = '${W}'`);
   const g = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r where has_function_privilege(r.oid, 'public.set_deal_stage_changed_at()', 'execute') and r.rolname in ('anon','authenticated')`);
   expect(g.rows).toEqual([]);
+});
+
+// ── Werkbaar voor maandag: contactmoment als één handeling, intake-runs ─────────
+
+const W6 = "10000000-0000-0000-0000-000000000601", W7 = "10000000-0000-0000-0000-000000000602";
+const U6 = "00000000-0000-0000-0000-000000000601", U7 = "00000000-0000-0000-0000-000000000602";
+const DEAL6 = "61000000-0000-0000-0000-000000000001";
+const contactMoment = (user: string, args: { deal?: string; ref: string; stage?: string; action?: string; date?: string; note?: string }) =>
+  asUser(user, async () => (await db.query<{ r: { touchpoint: string; herhaald: boolean } }>(
+    "select public.log_contact_moment($1, $2, 'whatsapp', 'uit', $3, false, $4::deal_stage, $5, $6::date) as r",
+    [args.deal ?? DEAL6, args.ref, args.note ?? "Eerste bericht", args.stage ?? "benaderd", args.action ?? "Reactie opvolgen", args.date ?? TODAY_PLUS(2)])).rows[0].r);
+let TODAY6 = "";
+const TODAY_PLUS = (n: number) => { const d = new Date(`${TODAY6}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+test("contactmoment: contactmoment, fase en bevestigde vervolgactie samen voor de juiste deal; kanaalinstructie blijft", async () => {
+  TODAY6 = await today();
+  await db.exec(`
+    insert into auth.users values ('${U6}'), ('${U7}');
+    insert into workspaces (id, name) values ('${W6}', 'Contact 6'), ('${W7}', 'Contact 7');
+    insert into workspace_members values ('${W6}', '${U6}'), ('${W7}', '${U7}');
+    insert into contacts (id, workspace_id, name) values ('62000000-0000-0000-0000-000000000001', '${W6}', 'Fictieve Salon Zes');
+    insert into deals (id, workspace_id, contact_id, stage, next_action, next_action_date, outreach_channel, outreach_note)
+      values ('${DEAL6}', '${W6}', '62000000-0000-0000-0000-000000000001', 'nieuw', 'Kanaal en aanpak kiezen', '${TODAY6}', 'whatsapp', 'Vraag naar de zaterdagdrukte');
+  `);
+  const r = await contactMoment(U6, { ref: "63000000-0000-0000-0000-000000000001" });
+  expect(r.herhaald).toBe(false);
+  const d = (await db.query<{ stage: string; next_action: string; next_action_date: string; outreach_channel: string; outreach_note: string }>(
+    `select stage::text, next_action, next_action_date::text, outreach_channel::text, outreach_note from deals where id = '${DEAL6}'`)).rows[0];
+  expect(d).toEqual({ stage: "benaderd", next_action: "Reactie opvolgen", next_action_date: TODAY_PLUS(2), outreach_channel: "whatsapp", outreach_note: "Vraag naar de zaterdagdrukte" });
+  const t = (await db.query<{ deal_id: string; workspace_id: string }>(`select deal_id, workspace_id from touchpoints where client_ref = '63000000-0000-0000-0000-000000000001'`)).rows;
+  expect(t).toEqual([{ deal_id: DEAL6, workspace_id: W6 }]);
+});
+
+test("contactmoment: dubbele klik of retry met dezelfde referentie levert één contactmoment op", async () => {
+  const ref = "63000000-0000-0000-0000-000000000002";
+  const first = await contactMoment(U6, { ref, stage: "gesprek", action: "Demo inplannen" });
+  const again = await contactMoment(U6, { ref, stage: "gesprek", action: "Demo inplannen" });
+  // Ook een retry met andere waarden past niets meer aan.
+  const third = await contactMoment(U6, { ref, stage: "offerte", action: "Iets anders" });
+  expect([first.herhaald, again.herhaald, third.herhaald]).toEqual([false, true, true]);
+  expect(again.touchpoint).toBe(first.touchpoint);
+  expect(await count("touchpoints", W6, `and client_ref = '${ref}'`)).toBe(1);
+  const d = (await db.query<{ stage: string; next_action: string }>(`select stage::text, next_action from deals where id = '${DEAL6}'`)).rows[0];
+  expect(d).toEqual({ stage: "gesprek", next_action: "Demo inplannen" });
+});
+
+test("contactmoment: vereist een concrete gedateerde vervolgactie, open fase en lidmaatschap; anon mag niets", async () => {
+  await expect(contactMoment(U6, { ref: "63000000-0000-0000-0000-000000000003", action: " " })).rejects.toThrow(/invalid_input/);
+  await expect(contactMoment(U6, { ref: "63000000-0000-0000-0000-000000000004", date: TODAY_PLUS(-1) })).rejects.toThrow(/invalid_input/);
+  await expect(contactMoment(U6, { ref: "63000000-0000-0000-0000-000000000005", stage: "gewonnen" })).rejects.toThrow(/invalid_input/);
+  // Lid van een andere werkruimte ziet de deal niet (RLS) en kan niets vastleggen.
+  await expect(contactMoment(U7, { ref: "63000000-0000-0000-0000-000000000006" })).rejects.toThrow(/forbidden/);
+  expect(await count("touchpoints", W6)).toBe(2);
+  expect(await count("touchpoints", W7)).toBe(0);
+  await db.exec("set role anon");
+  try {
+    await expect(db.query(`select public.log_contact_moment('${DEAL6}', gen_random_uuid(), 'whatsapp', 'uit', null, false, 'benaderd', 'Opvolgen', current_date)`)).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  // Een contactmoment kan niet aan een deal uit een andere werkruimte hangen.
+  await expect(db.exec(`insert into touchpoints (workspace_id, contact_id, deal_id, channel, direction) values ('${W7}', '62000000-0000-0000-0000-000000000001', '${DEAL6}', 'mail', 'uit')`)).rejects.toThrow(/touchpoints_deal_same_workspace|foreign key/);
+});
+
+const runIntake = async (token: string, items: unknown, report: unknown) => {
+  await db.exec("set role service_role");
+  try {
+    return (await db.query<{ r: Record<string, number | string> }>("select public.intake_prospects($1, $2::jsonb, $3::jsonb) as r",
+      [token, JSON.stringify(items), report === null ? null : JSON.stringify(report)])).rows[0].r;
+  } finally {
+    await db.exec("reset role");
+  }
+};
+
+test("intake-run: nul nieuwe prospects wordt vastgelegd met verslag; sleutelcontrole zonder verslag legt niets vast", async () => {
+  const before = await count("intake_runs", W4);
+  // Sleutelcontrole van de ingang: lege lijst zonder verslag = ongeldig, geen run.
+  await expect(runIntake(TOKEN4, [], null)).rejects.toThrow(/invalid_batch/);
+  expect(await count("intake_runs", W4)).toBe(before);
+  const verslag = { focus: { bron: "Instagram", wijk: "Centrum", branche: "Barbershops" }, overgeslagen: 7,
+    bronproblemen: [{ bron: "bedrijvengids.example", reden: "niet_bereikbaar" }] };
+  const r = await runIntake(TOKEN4, [], verslag);
+  expect(r).toMatchObject({ ontvangen: 0, nieuw: 0, dubbel: 0, limiet: 0 });
+  // Alleen dubbelen: ook nul nieuw.
+  await runIntake(TOKEN4, [item(97)], { overgeslagen: 0 });
+  const runs = (await asUser(U4, async () => (await db.query<{ ontvangen: number; nieuw: number; dubbel: number; overgeslagen: number | null; focus_wijk: string | null; bronproblemen: unknown; met_verslag: boolean }>(
+    "select ontvangen, nieuw, dubbel, overgeslagen, focus_wijk, bronproblemen, met_verslag from intake_runs order by at, ontvangen")).rows));
+  expect(runs.slice(-2)).toEqual([
+    { ontvangen: 0, nieuw: 0, dubbel: 0, overgeslagen: 7, focus_wijk: "Centrum", bronproblemen: [{ bron: "bedrijvengids.example", reden: "niet_bereikbaar" }], met_verslag: true },
+    { ontvangen: 1, nieuw: 0, dubbel: 1, overgeslagen: 0, focus_wijk: null, bronproblemen: [], met_verslag: true },
+  ]);
+  // Ongeldig verslag: niets vastgelegd.
+  for (const bad of [{ onbekend: 1 }, { bronproblemen: [{ bron: "x.example", reden: "verzonnen" }] }, { focus: { wijk: "a\u0001b" } }, { overgeslagen: -1 }]) {
+    await expect(runIntake(TOKEN4, [], bad), JSON.stringify(bad)).rejects.toThrow(/invalid_report/);
+  }
+  expect(await count("intake_runs", W4)).toBe(before + 2);
+});
+
+test("intake-run: leden lezen alleen eigen runs; anon en leden schrijven niet; service_role leest niet", async () => {
+  const mine = await asUser(U3, async () => (await db.query<{ workspace_id: string }>("select distinct workspace_id from intake_runs")).rows);
+  expect(mine.every((r) => r.workspace_id === W3)).toBe(true);
+  await asUser(U4, async () => {
+    await expect(db.exec(`insert into intake_runs (workspace_id, dag, ontvangen, nieuw, dubbel, limiet) values ('${W4}', current_date, 0, 0, 0, 0)`)).rejects.toThrow(/permission denied/);
+  });
+  await db.exec("set role anon");
+  try {
+    await expect(db.query("select id from intake_runs")).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  try {
+    await expect(db.query("select id from intake_runs")).rejects.toThrow(/permission denied/);
+  } finally {
+    await db.exec("reset role");
+  }
 });

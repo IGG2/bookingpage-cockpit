@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { IntakeRun } from "@/lib/types";
+import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
@@ -58,6 +59,25 @@ export class SupabaseRepo implements Repo {
   }
   async revokeIntakeKey(id: string) {
     this.check(await this.sb.from("intake_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", this.ws).eq("id", id).is("revoked_at", null));
+  }
+  async logContactMoment(m: ContactMoment) {
+    if (m.deal) {
+      // Eén RPC = één transactie; de werkruimte volgt in de database uit de deal (RLS + lidcontrole).
+      const r = this.check(await this.sb.rpc("log_contact_moment", {
+        p_deal: m.deal.id, p_ref: m.ref, p_channel: m.channel, p_direction: m.direction, p_note: m.note, p_replied: m.replied,
+        p_stage: m.deal.stage, p_next_action: m.deal.nextAction, p_next_date: m.deal.nextActionDate,
+      })) as { herhaald: boolean };
+      return { herhaald: !!r.herhaald };
+    }
+    const rows = this.check(await this.sb.from("touchpoints").upsert({
+      workspace_id: this.ws, contact_id: m.contactId, client_ref: m.ref, channel: m.channel, direction: m.direction, note: m.note, replied: m.replied,
+    }, { onConflict: "workspace_id,client_ref", ignoreDuplicates: true }).select("id"));
+    return { herhaald: rows.length === 0 };
+  }
+  async listIntakeRuns(limit = 14) {
+    return this.check(await this.sb.from("intake_runs")
+      .select("id, at, dag, ontvangen, nieuw, dubbel, limiet, overgeslagen, focus_bron, focus_wijk, focus_branche, bronproblemen, met_verslag")
+      .eq("workspace_id", this.ws).order("at", { ascending: false }).limit(limit)) as IntakeRun[];
   }
   async listRoutine() {
     return this.check(await this.sb.from("routine_checks").select("date, done").eq("workspace_id", this.ws)) as { date: string; done: boolean }[];

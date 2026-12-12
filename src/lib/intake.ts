@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { SERVICE_TYPES } from "./types";
+import { SERVICE_TYPES, SOURCE_PROBLEMS } from "./types";
 
 /** Contract van POST /api/prospect-intake (zie docs/prospect-intake.md). */
 export const INTAKE_DAILY_LIMIT = 10;
@@ -33,15 +33,26 @@ export const IntakeItem = z.object({
   contact: IntakeContact,
 }).strict();
 
-export const IntakeRequest = z.object({
-  prospects: z.array(IntakeItem).min(1).max(INTAKE_MAX_BATCH),
+/** Verslag van de run (ook bij nul gevonden prospects): focus van de dag, overgeslagen kandidaten en bronproblemen. */
+export const IntakeReport = z.object({
+  focus: z.object({ bron: text(2, 120).optional(), wijk: text(2, 120).optional(), branche: text(2, 120).optional() }).strict().optional(),
+  overgeslagen: z.number().int().min(0).max(999).optional(),
+  bronproblemen: z.array(z.object({ bron: text(2, 120), reden: z.enum(SOURCE_PROBLEMS) }).strict()).max(10).optional(),
 }).strict();
+
+export const IntakeRequest = z.object({
+  prospects: z.array(IntakeItem).max(INTAKE_MAX_BATCH),
+  verslag: IntakeReport.optional(),
+}).strict().refine((r) => r.prospects.length > 0 || r.verslag !== undefined, { message: "Lege lijst alleen met verslag", path: ["prospects"] });
+
+export type IntakeReport = z.infer<typeof IntakeReport>;
 
 export type IntakeItemIn = z.infer<typeof IntakeItem>;
 export type IntakeResult = { dag: string; ontvangen: number; nieuw: number; dubbel: number; limiet: number; resterend_vandaag: number };
 
 const KNOWN_FIELDS = new Set(["prospects", "company", "industry", "location", "service_fit", "fit_reason", "source_url",
-  "source_checked_on", "contact", "phone", "whatsapp", "email", "instagram", "website"]);
+  "source_checked_on", "contact", "phone", "whatsapp", "email", "instagram", "website",
+  "verslag", "focus", "bron", "wijk", "branche", "overgeslagen", "bronproblemen", "reden"]);
 const REASONS: Record<string, string> = {
   invalid_type: "Verkeerd type of ontbrekend veld", too_small: "Te kort of te weinig", too_big: "Te lang of te veel",
   invalid_format: "Ongeldig formaat", invalid_value: "Waarde niet toegestaan", custom: "Ongeldige waarde",
@@ -53,12 +64,13 @@ const REASONS: Record<string, string> = {
  */
 export function intakeIssues(err: z.ZodError) {
   return err.issues.slice(0, 20).map((i) => {
-    const [, index, ...rest] = i.path;
-    const veld = (rest.length ? rest : i.path.slice(0, 1)).map((p) => (typeof p === "string" && KNOWN_FIELDS.has(p) ? p : "?")).join(".");
+    const [head, index, ...rest] = i.path;
+    const parts = head === "verslag" ? i.path.filter((p) => typeof p === "string") : rest.length ? rest : i.path.slice(0, 1);
+    const veld = parts.map((p) => (typeof p === "string" && KNOWN_FIELDS.has(p) ? p : "?")).join(".");
     const reden = i.code === "unrecognized_keys" ? "Onbekend veld niet toegestaan"
       : i.code === "custom" || (i.code === "invalid_format" && !/^Invalid/.test(i.message)) ? i.message
       : REASONS[i.code] ?? "Ongeldig";
-    return { index: typeof index === "number" ? index : null, veld, reden };
+    return { index: head !== "verslag" && typeof index === "number" ? index : null, veld, reden };
   });
 }
 

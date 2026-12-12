@@ -1,15 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { reset } from "./helpers";
 
-test("contactmoment loggen zet volgende actie over 3 dagen", async ({ page, request }) => {
+test("contactmoment loggen: fase, bevestigde vervolgactie en datum over 3 dagen", async ({ page, request }) => {
   await reset(request, "demo");
   await page.goto("/outreach");
   await page.getByRole("button", { name: "Contactmoment loggen" }).click();
-  await page.getByLabel("Contact").selectOption({ label: "Lux Lashes" });
-  await page.getByLabel("Kanaal").selectOption("instagram");
-  await page.getByLabel("Richting").selectOption("uit");
-  await page.getByLabel("Volgende actie over").selectOption("3");
-  await page.getByRole("button", { name: "Opslaan" }).click();
+  const dlg = page.getByTestId("contactmoment-venster");
+  await dlg.getByLabel("Contact", { exact: true }).selectOption({ label: "Lux Lashes · Nieuw" });
+  await dlg.getByLabel("Kanaal").selectOption("instagram");
+  await dlg.getByLabel("Richting").selectOption("uit");
+  await expect(dlg.getByLabel("Fase na dit contact")).toHaveValue("benaderd");
+  await expect(dlg.getByLabel("Volgende actie")).toHaveValue("Reactie opvolgen");
+  await dlg.getByRole("button", { name: "Over 3 dagen" }).click();
+  await dlg.getByRole("button", { name: "Opslaan" }).click();
+  await expect(dlg).toBeHidden();
   await expect(page.getByTestId("touchpoints").getByText("Lux Lashes").first()).toBeVisible();
   await page.goto("/pipeline");
   const card = page.getByTestId("kolom-benaderd").locator("article", { hasText: "Lux Lashes" });
@@ -19,7 +23,7 @@ test("contactmoment loggen zet volgende actie over 3 dagen", async ({ page, requ
     d.setDate(d.getDate() + 3);
     return d.toLocaleDateString("sv-SE");
   });
-  await expect(card.getByText(expected)).toBeVisible();
+  await expect(card.getByText(`Reactie opvolgen · ${expected}`)).toBeVisible();
 });
 
 test("reactiepercentage per kanaal zichtbaar", async ({ page, request }) => {

@@ -38,7 +38,7 @@ test("klant-link opent de deal in de pipeline", async ({ page, request }) => {
   await reset(request, "demo");
   await page.goto("/vandaag");
   await page.getByTestId("dagbriefing").getByRole("link", { name: /Salon Glow opvolgen/ }).click();
-  await expect(page).toHaveURL(/\/pipeline#[\w-]+$/);
+  await expect(page).toHaveURL(/\/pipeline\?kaart=[\w-]+#[\w-]+$/);
   const id = new URL(page.url()).hash.slice(1);
   await expect(page.locator(`[id="${id}"]`)).toContainText("Salon Glow");
 });
@@ -84,25 +84,19 @@ test("mobiel: briefing bovenaan, binnen de breedte, acties aanklikbaar", async (
   await expect(first).toBeInViewport();
 });
 
-test.describe("overlap met Vandaag doen", () => {
-  const vandaagTitels = (page: import("@playwright/test").Page) =>
-    page.getByTestId("kaart-vandaag").getByTestId("vandaag-item").locator("span.font-medium");
-
-  test("klanten uit de briefing staan niet dubbel; projectdeadline blijft met juiste telling", async ({ page, request }) => {
+test.describe("werkvoorraad en deadlines", () => {
+  test("deadlines-kaart toont alleen projecten; alle klantopvolging staat in de werkvoorraad", async ({ page, request }) => {
     await reset(request, "demo");
     await page.goto("/vandaag");
     const kaart = page.getByTestId("kaart-vandaag");
-    await expect(vandaagTitels(page)).toHaveText(["Deadline Barber Kev"]);
-    await expect(kaart.getByRole("heading")).toContainText("1 items");
-    for (const naam of ["Salon Glow", "Coach Ray Fit", "Nails by Joy"]) {
-      await expect(page.getByTestId("dagbriefing").getByRole("link", { name: new RegExp(`${naam} opvolgen`) })).toHaveCount(1);
-      await expect(kaart.getByText(`${naam} opvolgen`)).toHaveCount(0);
-    }
+    await expect(kaart.getByTestId("vandaag-item").locator("span.font-medium")).toHaveText(["Deadline Barber Kev"]);
+    await expect(kaart.getByRole("heading")).toContainText("1 project");
+    const werk = page.getByTestId("werkvoorraad");
+    for (const naam of ["Salon Glow", "Coach Ray Fit", "Nails by Joy"]) await expect(werk.getByTestId("werk-item").filter({ hasText: naam })).toHaveCount(1);
   });
 
-  test("klant buiten de eerste vijf blijft zichtbaar in Vandaag doen, vóór de deadline", async ({ page, request }) => {
+  test("klant buiten de eerste vijf van de briefing staat in de werkvoorraad en opent de juiste kaart", async ({ page, request }) => {
     await reset(request, "demo");
-    // Een extra achterstallige opdracht duwt "Nails by Joy opvolgen" (vandaag) naar plek 6 van de briefing.
     await page.goto("/opdrachten");
     await page.getByRole("button", { name: "Opdracht toevoegen" }).click();
     const form = page.getByRole("dialog", { name: "Nieuwe opdracht" });
@@ -114,17 +108,14 @@ test.describe("overlap met Vandaag doen", () => {
     await page.goto("/vandaag");
     const b = page.getByTestId("dagbriefing");
     await expect(b.getByTestId("briefing-actie")).toHaveCount(5);
-    await expect(b.getByTestId("briefing-actie").first().locator("[data-title]")).toHaveText("Oude achterstand wegwerken");
     await expect(b.getByText("Nails by Joy opvolgen")).toHaveCount(0);
-    await expect(vandaagTitels(page)).toHaveText(["Nails by Joy opvolgen", "Deadline Barber Kev"]);
-    await expect(page.getByTestId("kaart-vandaag").getByRole("heading")).toContainText("2 items");
-    await page.getByTestId("kaart-vandaag").getByRole("link", { name: /Nails by Joy opvolgen/ }).click();
-    await expect(page).toHaveURL(/\/pipeline#[\w-]+$/);
+    await page.getByTestId("werkvoorraad").getByRole("link", { name: /Nails by Joy/ }).click();
+    await expect(page).toHaveURL(/\/pipeline\?kaart=[\w-]+#[\w-]+$/);
     const id = new URL(page.url()).hash.slice(1);
-    await expect(page.locator(`[id="${id}"]`)).toContainText("Nails by Joy");
+    await expect(page.getByTestId("pipeline-focus").locator(`[id="${id}"]`)).toContainText("Nails by Joy");
   });
 
-  test("alles voor vandaag staat al in de briefing: Vandaag doen zegt dat", async ({ page, request }) => {
+  test("nieuwe lead zonder deadlines: werkvoorraad toont hem vandaag, deadlines-kaart is leeg", async ({ page, request }) => {
     await reset(request, "empty");
     await page.goto("/pipeline");
     await page.getByRole("button", { name: "Lead toevoegen", exact: true }).click();
@@ -134,9 +125,10 @@ test.describe("overlap met Vandaag doen", () => {
 
     await page.goto("/vandaag");
     await expect(page.getByTestId("dagbriefing").getByTestId("briefing-actie").locator("[data-title]")).toHaveText(["Studio Nova opvolgen"]);
+    await expect(page.getByTestId("werkvoorraad").getByTestId("werk-item")).toHaveText([/Studio Nova/]);
+    await expect(page.getByTestId("werk-telling-vandaag")).toHaveText("1");
     const kaart = page.getByTestId("kaart-vandaag");
-    await expect(kaart).toContainText("Alles voor vandaag staat al in de dagbriefing hierboven.");
-    await expect(kaart.getByRole("heading")).toContainText("0 items");
+    await expect(kaart).toContainText("Geen projectdeadlines");
     await expect(kaart.getByTestId("vandaag-item")).toHaveCount(0);
   });
 });

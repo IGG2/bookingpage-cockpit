@@ -73,7 +73,7 @@ export function dailyBriefing(
   for (const item of todayItems(input.deals, [], now, tz)) {
     if (item.kind === "deadline") continue;
     followUps++;
-    const id = item.href.split("#")[1];
+    const id = item.href.split("#")[1]; // dealHref eindigt op #<deal-id>
     const dated = item.kind === "followup";
     const lead = item.overdue && dated ? days(differenceInCalendarDays(parseISO(today), parseISO(item.sortKey))) : null;
     ranked.push({

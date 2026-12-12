@@ -1,5 +1,6 @@
 import { getRepo } from "@/data";
 import { IntakeKeyAdmin } from "@/components/integrations/IntakeKeyAdmin";
+import { IntakeRuns } from "@/components/integrations/IntakeRuns";
 import { OpenAiConnection } from "@/components/integrations/OpenAiConnection";
 import { openAiEnabled } from "@/integrations/openai";
 import { isDemo } from "@/lib/env";
@@ -14,7 +15,8 @@ const ITEMS = [
 ];
 
 export default async function KoppelingenPage() {
-  const keys = await (await getRepo()).listIntakeKeys();
+  const repo = await getRepo();
+  const [keys, runs] = await Promise.all([repo.listIntakeKeys(), repo.listIntakeRuns()]);
   const openAi = openAiEnabled(isDemo() ? null : await getWorkspaceId());
   return (
     <div className="space-y-4">
@@ -35,6 +37,7 @@ export default async function KoppelingenPage() {
         })}
         <OpenAiConnection enabled={openAi} />
       </div>
+      <IntakeRuns runs={runs} hasActiveKey={keys.some((k) => !k.revoked_at)} history />
       <IntakeKeyAdmin keys={keys} />
     </div>
   );

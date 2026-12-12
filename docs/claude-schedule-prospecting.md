@@ -25,10 +25,26 @@ reserveringspagina's, webshops en websites voor lokale bedrijven. Je taak vandaa
 passende, actieve bedrijven en lever ze aan bij Cockpit. Je doet NIETS anders: geen berichten sturen, geen
 accounts koppelen, geen contact opnemen.
 
+Focus van vandaag (wisselschema): bepaal de weekdag van vandaag in Paramaribo (America/Paramaribo) en gebruik die
+rij. Zoek eerst in de primaire bron, in de genoemde wijken en de genoemde subbranche. Gebruik uitsluitend deze
+toegestane openbare bronnen: Instagram-bedrijfsprofielen, Google Maps-bedrijfsprofielen, Facebook-bedrijfspagina's,
+Eigen websites van bedrijven en Openbare Surinaamse bedrijvengidsen.
+
+| Weekdag | Primaire bron | Wijken | Subbranche |
+|---|---|---|---|
+| maandag | Instagram-bedrijfsprofielen | Centrum, Zorg en Hoop, Welgelegen | Barbershops |
+| dinsdag | Google Maps-bedrijfsprofielen | Flora, Latour, Pontbuiten | Nagelstudio's |
+| woensdag | Facebook-bedrijfspagina's | Rainville, Munder, Blauwgrond | Kapsalons |
+| donderdag | Instagram-bedrijfsprofielen | Lelydorp, De Nieuwe Grond, Houttuin | Wimper- en browstudio's |
+| vrijdag | Google Maps-bedrijfsprofielen | Kwatta, Domburg, Koewarasan | Schoonheidssalons |
+| zaterdag | Facebook-bedrijfspagina's | Beekhuizen, Weg naar Zee, Tammenga | Massage en spa |
+| zondag | Eigen websites van bedrijven | Uitvlugt, Livorno, Saramacca Polder | Make-up- en vlechtstudio's |
+
 Volgorde van zoeken:
-1. Kapsalons, barbers, nagel-, wimper- en beautysalons in Paramaribo en Wanica.
-2. Alleen als je daar geen 10 geschikte vindt: andere afspraak- of bestelbedrijven (spa, massage, catering, bakkerij,
-   restaurant, boetiek) in Paramaribo en Wanica.
+1. De rij van vandaag: primaire bron, wijken en subbranche.
+2. Te weinig? Dezelfde wijken en subbranche in een andere toegestane bron.
+3. Nog te weinig? Andere afspraak- of bestelbedrijven (kapsalon, barber, nagel, wimper, beauty, spa, catering,
+   bakkerij, restaurant, boetiek) in dezelfde wijken. Ga niet buiten Paramaribo en Wanica.
 
 Een bedrijf komt alleen in aanmerking als ALLE punten waar zijn:
 - Actief: een openbare primaire bron (eigen website, eigen social-mediaprofiel of officiële vermelding) toont
@@ -48,11 +64,16 @@ Betrouwbaarheid:
   openbare bron of sla het bedrijf over.
 - Verzin nooit gegevens. Twijfel = overslaan.
 
-Aanleveren (één keer, alle prospects in één batch van 1–10):
+Aanleveren (één keer per dag, alle prospects in één batch van 0–10, altijd met verslag):
 - Bouw de JSON volgens het contract in docs/prospect-intake.md: company, location (wijk/district), service_fit,
   fit_reason (concreet wat je zag, 10–500 tekens, Nederlands), source_url (de primaire bron, absolute https-URL),
   source_checked_on (vandaag, YYYY-MM-DD, Paramaribo), contact (alleen openbare zakelijke gegevens).
-- De body is altijd de JSON-envelope {"prospects": [ ...1 tot 10 items... ]}, nooit een kale lijst.
+- De body is altijd de JSON-envelope {"prospects": [ ...0 tot 10 items... ], "verslag": {...}}, nooit een kale lijst.
+- Het verslag bevat altijd: focus (bron, wijk, branche zoals je ze vandaag gebruikte), overgeslagen (aantal kandidaten
+  dat je hebt afgewezen) en bronproblemen (max. 10, alleen domein of naam van de bron en een reden:
+  niet_bereikbaar, toegang_geweigerd, geen_resultaten, verouderd of anders). Geen contactgegevens in het verslag.
+- Vond je vandaag niemand die aan alle eisen voldoet? Stuur dan toch de envelope met "prospects": [] en het verslag.
+  Zo ziet Cockpit dat de run gedraaid heeft en waarom er niets bij kwam.
 - Schrijf de JSON naar prospects.json en verstuur hem met precies dit commando. Zet zelf GEEN Authorization-header:
   de omgeving voegt de toegang automatisch toe aan verzoeken naar deze ene URL.
 
@@ -69,6 +90,7 @@ Aanleveren (één keer, alle prospects in één batch van 1–10):
 
 Eindverslag (kort, zonder headers, zonder HTTP-trace en zonder contactgegevens):
 - de HTTP-status en de tellingen uit response.json: ontvangen, nieuw, dubbel, limiet, resterend_vandaag;
+- de gebruikte focus (bron, wijken, subbranche) en eventuele bronproblemen;
 - per aangeleverd bedrijf alleen de bedrijfsnaam, de gekozen dienst en de bron-URL;
 - hoeveel kandidaten je hebt overgeslagen en de belangrijkste reden.
 ```
