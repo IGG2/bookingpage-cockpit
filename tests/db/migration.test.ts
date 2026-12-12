@@ -128,7 +128,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211184111_prospect_import.sql",
     "20261211193244_prospect_intake.sql",
     "20261212010447_pipeline_stages.sql",
-    "20261212090100_pipeline_prospects.sql",
+    "20261212010919_pipeline_prospects.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -508,7 +508,7 @@ test("pipeline herindeling met oude timestamps: Excel → Prospects, intake blij
     create role authenticated; create role anon; create role service_role bypassrls;
   `);
   const files = migrationFiles();
-  const split = files.indexOf("20261212090100_pipeline_prospects.sql");
+  const split = files.indexOf("20261212010919_pipeline_prospects.sql");
   for (const f of files.slice(0, split)) await old.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   const W = "10000000-0000-0000-0000-000000000601";
   // Historische deals van vóór deze migratie: tijdelijk zonder trigger aangemaakt, zoals in productie.
