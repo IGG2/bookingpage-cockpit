@@ -20,7 +20,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-dvh grid place-items-center p-6">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-semibold">Inloggen</h1>
+        <h1 className="large-title">Inloggen</h1>
         <p className="text-sm text-muted">Je krijgt een inloglink in je mail.</p>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
           placeholder="jij@bookingpage.sr" className="input" aria-label="E-mailadres" />

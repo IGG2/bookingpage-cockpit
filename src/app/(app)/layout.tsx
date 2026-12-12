@@ -5,8 +5,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <Nav />
-      <main className="flex-1 min-w-0 p-4 pb-24 md:p-6 md:pb-6 max-w-[1400px] mx-auto w-full">
-        {isDemo() && <p className="mb-3 pill bg-gold-soft! text-navy!">Demo-modus · voorbeelddata, niets wordt opgeslagen</p>}
+      <main className="flex-1 min-w-0 w-full max-w-[1320px] mx-auto px-4 pt-5 pb-28 md:px-10 md:pt-9 md:pb-12">
+        {isDemo() && (
+          <p className="mb-4 md:mb-5 inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-[13px] text-amber-900">
+            <span aria-hidden className="size-1.5 rounded-full bg-gold" /><span>Demo-modus: voorbeelddata<span className="hidden sm:inline">, er wordt niets opgeslagen</span></span>
+          </p>
+        )}
         {children}
       </main>
     </div>

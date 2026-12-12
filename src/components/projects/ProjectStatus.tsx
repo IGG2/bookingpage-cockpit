@@ -13,7 +13,7 @@ export async function ProjectStatus({ repo, vercel }: { repo: string | null; ver
         ? <p className="text-muted">GitHub: “{gh.lastCommitMsg}” · {gh.openIssues} open issues</p>
         : <p className="text-muted">GitHub: {REASON[gh.reason]}</p>)}
       {vc && (vc.ok
-        ? <p><span className={`pill ${STATE_CLS[vc.state] ?? ""}`}>Vercel {vc.state}</span> <a href={vc.url} className="underline" target="_blank">preview</a></p>
+        ? <p><span className={`pill ${STATE_CLS[vc.state] ?? ""}`}>Vercel {vc.state}</span> <a href={vc.url} className="text-accent hover:underline" target="_blank">preview</a></p>
         : <p className="text-muted">Vercel: {REASON[vc.reason]}</p>)}
     </div>
   );

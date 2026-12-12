@@ -45,7 +45,7 @@ export function DealMoneyPanel({ deal }: { deal: D }) {
         {m.expected.cents > 0 && <span>Verwacht {formatMoney(m.expected)}</span>}
       </div>
       {m.unconverted > 0 && <p className="text-muted">{m.unconverted} betaling(en) in andere valuta zonder koers niet meegeteld.</p>}
-      <button type="button" className="underline text-muted" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="text-accent hover:underline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         {open ? "Annuleren" : "Betaling vastleggen"}
       </button>
       {open && (

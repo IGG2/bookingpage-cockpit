@@ -31,14 +31,14 @@ export function Kanban({ deals, today }: { deals: D[]; today: string }) {
         const col = view.filter((d) => d.stage === stage);
         return (
           <section key={stage} data-testid={`kolom-${stage}`} aria-label={STAGE_LABELS[stage]}
-            className={`min-w-[270px] w-[270px] shrink-0 snap-start rounded-2xl p-2 ${TAB_COLORS[stage].soft}`}
+            className="min-w-[280px] w-[280px] shrink-0 snap-start rounded-[20px] bg-black/[0.035] p-2"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { const id = e.dataTransfer.getData("text/plain"); if (id) onMove(id, stage); }}>
-            <h2 className="px-2 py-1 text-sm font-medium flex items-center gap-2">
+            <h2 className="px-2 pt-1.5 pb-0.5 text-[15px] font-semibold tracking-[-0.015em] flex items-center gap-2">
               <i className={`inline-block size-2 rounded-full ${TAB_COLORS[stage].dot}`} />{STAGE_LABELS[stage]}
-              <span className="ml-auto text-muted">{col.length}</span>
+              <span className="ml-auto text-[13px] font-normal text-muted tabular-nums">{col.length}</span>
             </h2>
-            {colTotal(col) && <p className="px-2 pb-1 text-xs text-muted">{colTotal(col)}</p>}
+            {colTotal(col) && <p className="px-2 pb-2 text-xs text-muted tabular-nums">{colTotal(col)}</p>}
             <div className="space-y-2">{col.map((d) => <DealCard key={d.id} deal={d} today={today} onMove={onMove} />)}</div>
           </section>
         );
