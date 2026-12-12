@@ -31,7 +31,7 @@ export function Kanban({ deals, today }: { deals: D[]; today: string }) {
         const col = view.filter((d) => d.stage === stage);
         return (
           <section key={stage} data-testid={`kolom-${stage}`} aria-label={STAGE_LABELS[stage]}
-            className="min-w-[280px] w-[280px] shrink-0 snap-start rounded-[20px] bg-black/[0.035] p-2"
+            className="min-w-[280px] w-[280px] shrink-0 snap-start rounded-[20px] bg-ink/[0.04] p-2"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { const id = e.dataTransfer.getData("text/plain"); if (id) onMove(id, stage); }}>
             <h2 className="px-2 pt-1.5 pb-0.5 text-[15px] font-semibold tracking-[-0.015em] flex items-center gap-2">

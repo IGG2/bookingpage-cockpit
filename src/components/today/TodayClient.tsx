@@ -13,11 +13,11 @@ export function WeekRhythm({ week, today, done }: { week: string[]; today: strin
         const on = set.has(day), isToday = day === today, future = day > today;
         return (
           <div key={day} className="flex flex-col items-center gap-1 text-xs text-muted">
-            <span className={isToday ? "text-[#ff3b30] font-semibold" : ""}>{DAYS[i]}</span>
+            <span className={isToday ? "text-cal-red font-semibold" : ""}>{DAYS[i]}</span>
             <button disabled={future} aria-pressed={on} aria-label={isToday ? "Vandaag afvinken" : `${DAYS[i]} afvinken`}
               onClick={() => start(async () => { toggle(day); await setRoutineAction(day, !on); })}
               className={`size-8 rounded-full grid place-items-center text-sm transition
-                ${on ? "bg-accent text-white" : "bg-fill"} ${isToday ? "ring-2 ring-[#ff3b30]/70 ring-offset-2" : ""} ${future ? "opacity-40" : "hover:ring-2 hover:ring-accent/30"}`}>
+                ${on ? "bg-accent text-white" : "bg-fill"} ${isToday ? "ring-2 ring-cal-red/70 ring-offset-2 ring-offset-card" : ""} ${future ? "opacity-40" : "hover:ring-2 hover:ring-accent/30"}`}>
               {on ? "✓" : day.slice(8)}
             </button>
           </div>

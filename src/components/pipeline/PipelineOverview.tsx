@@ -39,8 +39,8 @@ export function PipelineOverview({ deals, allDeals, rates, tab, segment, href }:
         {kpis.map((k) => (
           <div key={k.id} data-testid={k.id} className="min-w-0 px-4 md:px-5">
             <div className="text-[13px] text-muted">{k.label}</div>
-            <div className={`mt-0.5 font-[family-name:var(--font-display)] whitespace-nowrap text-[19px] md:text-[24px] font-semibold tracking-[-0.022em] tabular-nums ${k.hot ? "text-[#c25e00]" : ""}`}>{k.value}</div>
-            <div className={`text-xs ${k.hot ? "font-medium text-[#c25e00]" : "text-muted"}`}>{k.sub}</div>
+            <div className={`mt-0.5 font-[family-name:var(--font-display)] whitespace-nowrap text-[19px] md:text-[24px] font-semibold tracking-[-0.022em] tabular-nums ${k.hot ? "text-on-orange" : ""}`}>{k.value}</div>
+            <div className={`text-xs ${k.hot ? "font-medium text-on-orange" : "text-muted"}`}>{k.sub}</div>
           </div>
         ))}
       </section>
