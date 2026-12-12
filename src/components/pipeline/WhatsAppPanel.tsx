@@ -3,12 +3,13 @@ import { useId, useState } from "react";
 import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import { suggestedMessage, whatsappLink } from "@/lib/whatsapp";
 import type { DealStage, ServiceType } from "@/lib/types";
+import { OpenAiDraft } from "./OpenAiDraft";
 
 /**
  * Bericht klaarzetten en WhatsApp openen. Openen registreert niets: de gebruiker drukt in WhatsApp
  * zelf op Verzenden en legt daarna zelf het contactmoment vast via de bestaande outreach-log.
  */
-export function WhatsAppPanel({ deal }: { deal: { contact_id: string; contact_name: string; contact_phone_e164: string | null; stage: DealStage; service: ServiceType | null } }) {
+export function WhatsAppPanel({ deal }: { deal: { id: string; contact_id: string; contact_name: string; contact_phone_e164: string | null; stage: DealStage; service: ServiceType | null } }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(() => suggestedMessage(deal));
   const id = useId();
@@ -24,6 +25,7 @@ export function WhatsAppPanel({ deal }: { deal: { contact_id: string; contact_na
           <label className="block text-xs text-muted">Bericht aan {deal.contact_name}
             <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="input mt-1 text-sm" />
           </label>
+          <OpenAiDraft dealId={deal.id} channel="whatsapp" onUse={setText} />
           <a href={whatsappLink(deal.contact_phone_e164, text)} target="_blank" rel="noopener noreferrer"
             className="btn-primary block text-center">Open in WhatsApp</a>
           <p className="text-xs text-muted">WhatsApp opent met dit bericht. Je drukt daar zelf op Verzenden; Cockpit legt niets automatisch vast.</p>

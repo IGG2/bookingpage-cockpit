@@ -7,6 +7,7 @@ import type { DashboardData } from "@/data/service";
 import { LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import { availableChannels, chosenChannel, instagramUrl, mailtoLink, PLAN_LABELS, suggestedMail, type PlanChannel } from "@/lib/contact-plan";
 import { WhatsAppPanel } from "./WhatsAppPanel";
+import { OpenAiDraft } from "./OpenAiDraft";
 
 type D = DashboardData["deals"][number];
 
@@ -117,6 +118,7 @@ function MailPanel({ deal, email }: { deal: D; email: string }) {
           <label className="block text-xs text-muted">E-mail aan {deal.contact_name}
             <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} className="input mt-1 text-sm" />
           </label>
+          <OpenAiDraft dealId={deal.id} channel="mail" onUse={setBody} />
           <a href={mailtoLink(email, subject, body)} className="btn-primary block text-center">Open e-mailconcept</a>
           <p className="text-xs text-muted">Je mailprogramma opent met dit concept. Je verstuurt zelf; Cockpit legt niets automatisch vast.</p>
           <LogTouchpoint small label="Verstuurd? Contactmoment vastleggen" defaultChannel="mail" contacts={[{ id: deal.contact_id, name: deal.contact_name }]} />
