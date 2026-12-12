@@ -1,29 +1,124 @@
 @import "tailwindcss";
 
+/*
+ * Cockpit-ontwerpsysteem, in de geest van Apple's Human Interface Guidelines.
+ * Rustig grijs canvas, witte gegroepeerde vlakken, één tintkleur (blauw) voor alles wat je kunt doen,
+ * systeemkleuren alleen waar kleur informatie draagt (fase, status). Namen navy/gold blijven voor bestaande klassen.
+ */
 @theme {
-  --color-navy: #0f1b3d;
-  --color-navy-soft: #24305a;
-  --color-gold: #d9a441;
-  --color-gold-soft: #f6ead2;
-  --color-bg: #eef1f6;
-  --color-card: #ffffff;
-  --color-line: #e3e7ef;
-  --color-ink: #121a2f;
-  --color-muted: #6b7489;
-  --color-danger: #d14343;
-  --color-ok: #2f9e6b;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-accent: #0071e3;        /* tint: knoppen, links, actieve navigatie */
+  --color-accent-hover: #0077ed;
+  --color-navy: #1d1d1f;          /* label: koppen, sterke tekst, donkere overlays */
+  --color-navy-soft: #424245;
+  --color-gold: #ff9f0a;          /* systemOrange: vandaag, voortgang, aandacht */
+  --color-gold-soft: #fff4e1;
+  --color-bg: #f5f5f7;            /* canvas */
+  --color-card: #ffffff;          /* gegroepeerd vlak */
+  --color-line: #e5e5ea;          /* scheidingslijn (systemGray5) */
+  --color-fill: rgb(118 118 128 / 0.12); /* tertiaire vulling: velden, grijze knoppen, chips */
+  --color-ink: #1d1d1f;
+  --color-muted: #6e6e73;         /* secundair label */
+  --color-danger: #d70015;        /* systemRed, donkere variant voor leesbaarheid op wit */
+  --color-ok: #248a3d;            /* systemGreen, donkere variant */
+
+  /* Apple-systeemkleuren (licht) voor fases en status. */
+  --color-sys-blue: #007aff;
+  --color-sys-indigo: #5856d6;
+  --color-sys-purple: #af52de;
+  --color-sys-pink: #ff2d55;
+  --color-sys-teal: #30b0c7;
+  --color-sys-orange: #ff9500;
+  --color-sys-yellow: #ffcc00;
+  --color-sys-green: #34c759;
+  --color-sys-gray: #8e8e93;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", var(--font-inter), "Segoe UI", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", var(--font-inter), "Segoe UI", Roboto, sans-serif;
 }
 
-body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.47;
+  letter-spacing: -0.009em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01"; /* Inter: rustigere a/l, dichter bij SF */
+}
+::selection { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+
+/* Zichtbare toetsenbordfocus, zoals macOS: zachte blauwe ring. */
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; display: inline-block; width: 0.45em; height: 0.45em; margin: 0 0.55em 0.12em 0.1em;
+  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg); transition: transform 0.2s ease; opacity: 0.55;
+}
+details[open] > summary::before { transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
 
 @layer components {
-  .card { @apply bg-card rounded-2xl border border-line p-4 shadow-[0_1px_2px_rgba(15,27,61,0.04)]; }
-  .card-title { @apply text-sm font-medium text-ink flex items-center justify-between mb-3; }
-  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-navy; }
-  .btn-primary { @apply rounded-xl bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-soft disabled:opacity-60; }
-  .btn-ghost { @apply rounded-xl border border-line px-3 py-1.5 text-sm hover:bg-bg; }
+  /* Gegroepeerd vlak: wit op grijs, zonder zware rand of schaduw. */
+  .card {
+    @apply bg-card rounded-[22px] border border-black/[0.04] p-5;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+  }
+  .card-title { @apply text-[17px] font-semibold tracking-[-0.022em] text-ink flex items-center justify-between mb-3; }
+
+  /* Large title (iOS/macOS) voor de kop van elke pagina. */
+  .large-title {
+    font-family: var(--font-display);
+    @apply text-[28px] md:text-[34px] leading-[1.12] font-bold tracking-[-0.025em] text-ink;
+  }
+
+  .input {
+    @apply w-full rounded-[10px] border border-transparent bg-fill px-3 py-2 text-[15px] text-ink outline-none
+           transition-[background-color,box-shadow,border-color] placeholder:text-muted/80
+           focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/15;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-2 text-[15px] font-medium text-white
+           transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-fill px-4 py-1.5 text-sm font-medium text-accent
+           transition-[background-color,transform] hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40;
+  }
   .text-muted { color: var(--color-muted); }
   .text-danger { color: var(--color-danger); }
-  .pill { @apply inline-flex items-center rounded-full bg-bg px-2 py-0.5 text-xs text-muted; }
+  .text-accent { color: var(--color-accent); }
+  .pill { @apply inline-flex items-center rounded-full bg-fill px-2.5 py-0.5 text-xs font-medium text-muted; }
+
+  /* Segmented control: grijs spoor, het gekozen segment ligt er wit bovenop. */
+  .segmented { @apply inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-fill p-[3px] text-[13px]; scrollbar-width: none; }
+  .segment {
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-[8px] px-3 py-[5px] font-medium text-ink/80 transition-[background-color,box-shadow,color] hover:text-ink;
+  }
+  .segment[aria-selected="true"], .segment[aria-current="page"] {
+    @apply bg-white text-ink;
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+  }
+
+  /* Filterchip (App Store-stijl): gekozen = donker gevuld. */
+  .chip { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-fill px-3 py-1 text-[13px] font-medium text-ink/80 transition-colors hover:bg-black/[0.08]; }
+  .chip[aria-current="page"], .chip-on { @apply bg-ink text-white hover:bg-ink; }
+
+  /* Grote getallen in vlakken: displayletter, strakker gespatieerd, cijfers even breed. */
+  .card :is(.text-2xl, .text-3xl, .text-4xl) { font-family: var(--font-display); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+
+  /* Lijstrij in een gegroepeerd vlak met ingesprongen scheidingslijn, zoals iOS-instellingen. */
+  .row-list > * + * { @apply border-t border-line; }
 }

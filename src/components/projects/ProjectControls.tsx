@@ -44,8 +44,8 @@ export function AddProject() {
     <>
       <button className="btn-primary" onClick={() => setOpen(true)}>Project toevoegen</button>
       {open && (
-        <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={() => setOpen(false)}>
-          <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3"
+        <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[3px] grid items-end md:place-items-center p-0 md:p-6" onClick={() => setOpen(false)}>
+          <form onClick={(e) => e.stopPropagation()} className="card rounded-b-none rounded-t-[22px] md:rounded-[22px] shadow-[0_20px_60px_rgb(0_0_0/0.18)] w-full md:max-w-md space-y-3"
             action={(fd) => start(async () => {
               setError("");
               try { await createProjectAction(fields(fd)); setOpen(false); } catch { setError(MSG); }
@@ -77,5 +77,5 @@ export function EditProject({ p }: { p: Project }) {
       {error && <p className="text-xs text-danger">{error}</p>}
       <button className="btn-primary w-full">Bewaren</button>
     </form>
-  ) : <button className="text-xs underline text-muted" onClick={() => setOpen(true)}>Bewerken</button>;
+  ) : <button className="text-xs text-accent hover:underline" onClick={() => setOpen(true)}>Bewerken</button>;
 }

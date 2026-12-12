@@ -53,7 +53,7 @@ function TaskDialog({ task, projects, projectId, onClose }: {
 
   return (
     <dialog ref={dialog} aria-label={heading} onClose={onClose} onCancel={(event) => { if (pending) event.preventDefault(); }}
-      className="card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto backdrop:bg-navy/45">
+      className="card fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto backdrop:bg-black/30 backdrop:backdrop-blur-[3px] shadow-[0_20px_60px_rgb(0_0_0/0.18)]">
       <h2 className="mb-4 text-lg font-semibold text-navy">{heading}</h2>
       <form onSubmit={submit}>
         <fieldset className="space-y-3" disabled={pending}>

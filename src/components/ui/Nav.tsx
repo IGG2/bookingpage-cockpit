@@ -2,34 +2,58 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+/** Lijniconen in de geest van SF Symbols: 24px raster, ronde uiteinden, één lijndikte. */
+const ICONS: Record<string, React.ReactNode> = {
+  vandaag: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>,
+  opdrachten: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="m3.5 6.5 1.2 1.2L7 5.4M3.5 12l1.2 1.2L7 10.9" /><circle cx="5" cy="17.5" r="1.1" /></>,
+  pipeline: <><rect x="3" y="4" width="5" height="16" rx="1.6" /><rect x="9.5" y="4" width="5" height="11" rx="1.6" /><rect x="16" y="4" width="5" height="7" rx="1.6" /></>,
+  outreach: <><path d="M21 3 10.2 13.8" /><path d="M21 3 14.4 21l-4.2-7.2L3 9.6 21 3Z" /></>,
+  projecten: <><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2h7.4A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-10Z" /></>,
+  financien: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 9.5h19M6.5 15h4" /></>,
+  koppelingen: <><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1" /><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1" /></>,
+};
+function Icon({ name, className = "" }: { name: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden className={className}>{ICONS[name]}</svg>
+  );
+}
+
 const ITEMS = [
-  { href: "/vandaag", label: "Vandaag", icon: "◎" },
-  { href: "/opdrachten", label: "Opdrachten", icon: "☷" },
-  { href: "/pipeline", label: "Pipeline", icon: "▤" },
-  { href: "/outreach", label: "Outreach", icon: "↗" },
-  { href: "/projecten", label: "Projecten", icon: "▦" },
-  { href: "/financien", label: "Financiën", icon: "₿" },
-  { href: "/koppelingen", label: "Koppelingen", icon: "⚭" },
+  { href: "/vandaag", label: "Vandaag", icon: "vandaag" },
+  { href: "/opdrachten", label: "Opdrachten", icon: "opdrachten" },
+  { href: "/pipeline", label: "Pipeline", icon: "pipeline" },
+  { href: "/outreach", label: "Outreach", icon: "outreach" },
+  { href: "/projecten", label: "Projecten", icon: "projecten" },
+  { href: "/financien", label: "Financiën", icon: "financien" },
+  { href: "/koppelingen", label: "Koppelingen", icon: "koppelingen" },
 ];
 
 export function Nav() {
   const path = usePathname();
   return (
     <nav aria-label="Hoofdmenu"
-      className="fixed bottom-0 inset-x-0 z-20 bg-card border-t border-line flex justify-around py-2
-                 md:static md:shrink-0 md:flex-col md:justify-start md:gap-1 md:w-52 md:min-h-dvh md:border-t-0 md:border-r md:p-4">
-      <div className="hidden md:flex items-center gap-2 mb-6 px-2">
-        <span className="grid place-items-center size-8 rounded-lg bg-navy text-gold font-bold">b</span>
-        <div><div className="text-sm font-semibold">Cockpit</div><div className="text-xs text-muted">bookingpage.sr</div></div>
+      className="fixed bottom-0 inset-x-0 z-20 flex justify-around border-t border-black/10 bg-white/80 px-1 pt-1.5
+                 pb-[max(0.4rem,env(safe-area-inset-bottom))] backdrop-blur-xl backdrop-saturate-150
+                 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:justify-start md:gap-0.5 md:border-t-0 md:border-r
+                 md:bg-white/55 md:px-3 md:pt-6 md:pb-4">
+      <div className="mb-6 hidden items-center gap-2.5 px-2.5 md:flex">
+        <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-gradient-to-b from-[#2b8cff] to-accent text-[17px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.15)]">b</span>
+        <div className="leading-tight">
+          <div className="text-[15px] font-semibold tracking-[-0.02em]">Cockpit</div>
+          <div className="text-xs text-muted">bookingpage.sr</div>
+        </div>
       </div>
       {ITEMS.map((i) => {
         const active = path.startsWith(i.href);
         return (
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
-            className={`flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl px-1 py-1 md:px-3 md:py-2 text-[11px] md:text-sm
-              ${active ? "text-navy md:bg-navy md:text-white font-medium" : "text-muted hover:text-ink"}
+            className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-0.5 text-[10px] font-medium tracking-normal transition-colors
+              md:min-h-0 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:py-[7px] md:text-[14px] md:font-normal md:tracking-[-0.01em]
+              ${active ? "text-accent md:bg-black/[0.07] md:text-ink md:font-medium" : "text-muted md:text-ink/85 md:hover:bg-black/[0.04]"}
               ${i.href === "/koppelingen" ? "hidden md:flex" : ""}`}>
-            <span aria-hidden className={`text-base ${active ? "text-gold" : ""}`}>{i.icon}</span>{i.label}
+            <Icon name={i.icon} className={`size-6 md:size-[18px] ${active ? "text-accent" : "md:text-accent"}`} />
+            {i.label}
           </Link>
         );
       })}

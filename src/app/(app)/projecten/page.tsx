@@ -26,7 +26,7 @@ export default async function ProjectenPage() {
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Projecten</h1>
+        <h1 className="large-title">Projecten</h1>
         <AddProject />
       </header>
       {projects.length === 0 ? <EmptyState title="Nog geen projecten. Een gewonnen deal wordt vanzelf een project." /> : (
@@ -49,8 +49,8 @@ export default async function ProjectenPage() {
                           {p.deadline && <span className={`pill ${urgent ? "bg-danger! text-white!" : ""}`}>Deadline {p.deadline}</span>}
                         </div>
                         <ProjectStatus repo={p.github_repo} vercel={p.vercel_project} />
-                        {p.live_url && <a href={p.live_url} target="_blank" className="text-xs underline">Live bekijken</a>}
-                        <Link href={tasksHref({ project: p.id })} className="block text-xs text-navy underline">
+                        {p.live_url && <a href={p.live_url} target="_blank" className="text-xs text-accent hover:underline">Live bekijken</a>}
+                        <Link href={tasksHref({ project: p.id })} className="block text-xs text-accent hover:underline">
                           {progress ? `${progress.done} van ${progress.total} opdrachten afgerond` : "Opdrachten bekijken"}
                         </Link>
                         <StageSelect id={p.id} name={p.name} stage={p.stage} />

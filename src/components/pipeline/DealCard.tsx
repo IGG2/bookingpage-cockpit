@@ -39,22 +39,24 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
 
   return (
     <article id={deal.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
-      data-stage={deal.stage} className={`card p-3 text-sm space-y-2 cursor-grab border-l-4 ${TAB_COLORS[deal.stage].border}`}>
+      data-stage={deal.stage} className="card rounded-[16px] p-3.5 text-sm space-y-2.5 cursor-grab active:cursor-grabbing">
       <div className="flex justify-between gap-2">
-        <button className="font-medium text-left hover:underline" onClick={() => setEdit((v) => !v)}>{deal.contact_name}</button>
-        <span className="text-muted whitespace-nowrap">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
+        <button className="flex items-center gap-2 text-left text-[15px] font-semibold tracking-[-0.015em] hover:text-accent" onClick={() => setEdit((v) => !v)}>
+          <i aria-hidden className={`size-2 shrink-0 rounded-full ${TAB_COLORS[deal.stage].dot}`} />{deal.contact_name}
+        </button>
+        <span className="text-muted whitespace-nowrap tabular-nums">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
       </div>
       <div className="flex flex-wrap gap-1" data-testid="status-badges">
-        {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-indigo-100! text-indigo-900!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
+        {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-sys-indigo/12! text-[#3634a3]!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
         {w && <span className={`pill ${WAIT_COLORS[w.level]}`} data-testid="wacht-badge">{w.days === 0 ? "Wacht op reactie · vandaag" : `Wacht ${w.days} ${w.days === 1 ? "dag" : "dagen"}`}{w.reminders ? ` · ${w.reminders}× herinnerd` : ""}</span>}
         {open && (deal.stage_since_estimated
           ? <span className="pill italic" title="Benadering: de exacte ingangsdatum van deze fase is onbekend (gerekend vanaf aanmaken)" data-testid="dagen-in-fase">≈{daysInStage}d in fase</span>
           : <span className="pill" title="Dagen in deze fase" data-testid="dagen-in-fase">{daysInStage}d in fase</span>)}
-        {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-violet-100! text-violet-900!" : "bg-sky-100! text-sky-900!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
+        {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-sys-purple/12! text-[#7a2a9e]!" : "bg-sys-blue/10! text-[#0058b8]!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
       </div>
       {(deal.service || deal.contact_priority || deal.contact_phase) && (
         <div className="flex flex-wrap gap-1">
-          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/30!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
+          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/25! text-[#8a4b00]!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
           {deal.service && <span className="pill">{SERVICE_LABELS[deal.service]}</span>}
           {deal.contact_phase && <span className="pill text-muted">{deal.contact_phase}</span>}
         </div>
