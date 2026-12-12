@@ -7,7 +7,7 @@ import { SOURCE_PROBLEM_LABELS, type IntakeRun } from "@/lib/types";
 const STATUS = {
   ok: { text: "Vandaag gedraaid", cls: "bg-ok! text-white!" },
   gepland: { text: `Gepland om ${INTAKE_SCHEDULE.replace(":", ".")} uur`, cls: "" },
-  uitgebleven: { text: "Run van vandaag ontbreekt", cls: "bg-danger! text-white!" },
+  uitgebleven: { text: "Intakeverslag ontbreekt", cls: "bg-danger! text-white!" },
   geen_sleutel: { text: "Geen actieve intakesleutel", cls: "bg-danger! text-white!" },
 } as const;
 
@@ -28,7 +28,7 @@ export function IntakeRuns({ runs, hasActiveKey, now = new Date(), history = fal
       <h2 id="intake-runs-titel" className="card-title">Prospect-intake <span className={`pill ${s.cls}`} data-testid="intake-status">{s.text}</span></h2>
       {run ? (
         <div className="text-sm space-y-1" data-testid="intake-laatste">
-          <p className="text-muted">{health.kind === "ok" ? "Laatste run" : "Vorige run"}: <span data-testid="intake-tijd">{runTime(run)}</span></p>
+          <p className="text-muted">{health.kind === "ok" ? "Intakeverslag" : "Laatste registratie"} <span data-testid="intake-tijd">{runTime(run)}</span></p>
           <p className="flex flex-wrap gap-1.5 text-xs">
             <span className="pill" data-testid="intake-ontvangen">Ontvangen {run.ontvangen}</span>
             <Link href="/pipeline?vandaag=nieuw" className="pill" data-testid="intake-nieuw">Nieuw {run.nieuw}</Link>
@@ -48,7 +48,7 @@ export function IntakeRuns({ runs, hasActiveKey, now = new Date(), history = fal
           {!run.met_verslag && <p className="text-xs text-orange-700">Deze run leverde geen verslag; werk de taakinstructie bij (zie handleiding).</p>}
         </div>
       ) : <p className="text-sm text-muted" data-testid="intake-geen-runs">Nog geen run ontvangen. De taak draait dagelijks om {INTAKE_SCHEDULE.replace(":", ".")} uur.</p>}
-      {health.kind === "uitgebleven" && <p className="text-xs text-danger" data-testid="intake-uitgebleven">Na 09.00 uur is er vandaag nog niets binnengekomen. Controleer de geplande taak en de sleutel in Koppelingen.</p>}
+      {health.kind === "uitgebleven" && <p className="text-xs text-danger" data-testid="intake-uitgebleven">Om 09.00 uur ontbrak een intakeverslag van vandaag vanaf 08.00 uur. Controleer de geplande taak en de sleutel in Koppelingen.</p>}
       <p className="text-xs text-muted" data-testid="intake-focus">Focus vandaag ({focus.dag}): {focus.branche} · {focus.wijken.join(", ")} · {focus.bron}</p>
       {history && runs.length > 0 && (
         <table className="w-full text-xs" data-testid="intake-historie">

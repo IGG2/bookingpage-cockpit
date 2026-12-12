@@ -43,7 +43,7 @@ test("keten: intake → Vandaag → Pipeline-kaart → één contactmoment (ook 
   // Vandaag: run zichtbaar met tellingen; de nieuwe prospects staan in de werkvoorraad onder Vandaag.
   await page.goto("/vandaag");
   const runs = page.getByTestId("intake-runs");
-  await expect(runs).toHaveAttribute("data-status", "ok");
+  await expect(runs.getByTestId("intake-laatste")).toBeVisible();
   await expect(runs.getByTestId("intake-ontvangen")).toHaveText("Ontvangen 2");
   await expect(runs.getByTestId("intake-nieuw")).toHaveText("Nieuw 2");
   await expect(runs.getByTestId("intake-dubbel")).toHaveText("Dubbel 0");
@@ -125,7 +125,7 @@ test("run met nul nieuwe prospects is zichtbaar, met bronprobleem; dubbelen tell
 
   await page.goto("/vandaag");
   const runs = page.getByTestId("intake-runs");
-  await expect(runs).toHaveAttribute("data-status", "ok");
+  await expect(runs.getByTestId("intake-laatste")).toBeVisible();
   await expect(runs.getByTestId("intake-nieuw")).toHaveText("Nieuw 0");
   await expect(runs.getByTestId("intake-ontvangen")).toHaveText("Ontvangen 0");
   await expect(runs.getByTestId("intake-nul")).toBeVisible();

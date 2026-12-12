@@ -14,15 +14,16 @@ export type IntakeHealth =
 
 /**
  * Status van de dagelijkse intake op de kalender van Paramaribo. Een run met nul nieuwe prospects telt als gedraaid.
- * Uitgebleven = na 09:00 nog geen run vandaag. Geen actieve sleutel = de taak kan niet aanleveren.
+ * Voor de geplande taak verwachten we een intakeverslag vanaf 08.00 uur. Andere runs blijven in het logboek.
  */
 export function intakeHealth(runs: IntakeRun[], hasActiveKey: boolean, now: Date, tz = TZ): IntakeHealth {
   const today = localDay(now, tz);
   const sorted = [...runs].sort((a, b) => b.at.localeCompare(a.at));
   const last = sorted[0] ?? null;
-  const todayRun = sorted.find((r) => r.dag === today);
-  if (todayRun) return { kind: "ok", run: todayRun };
   if (!hasActiveKey) return { kind: "geen_sleutel", last };
+  const todayRun = sorted.find((run) => run.dag === today && run.met_verslag
+    && formatInTimeZone(new Date(run.at), tz, "HH:mm") >= INTAKE_SCHEDULE);
+  if (todayRun) return { kind: "ok", run: todayRun };
   return formatInTimeZone(now, tz, "HH:mm") >= INTAKE_GRACE ? { kind: "uitgebleven", last } : { kind: "gepland", last };
 }
 
