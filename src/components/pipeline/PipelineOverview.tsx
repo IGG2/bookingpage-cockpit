@@ -34,48 +34,48 @@ export function PipelineOverview({ deals, allDeals, rates, tab, segment, href }:
   const total = funnel.reduce((a, b) => a + b.n, 0);
 
   return (
-    <div className="space-y-3">
-      <section className="grid grid-cols-2 md:grid-cols-5 gap-2" aria-label="Kerncijfers pipeline">
+    <div className="space-y-5">
+      <section className="card grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-y-4 p-0 py-4 xl:divide-x xl:divide-line" aria-label="Kerncijfers pipeline">
         {kpis.map((k) => (
-          <div key={k.id} data-testid={k.id} className={`card p-3 ${k.hot ? "border-orange-400 bg-orange-50" : ""}`}>
-            <div className="text-xs text-muted">{k.label}</div>
-            <div className="text-lg font-semibold">{k.value}</div>
-            <div className="text-xs text-muted">{k.sub}</div>
+          <div key={k.id} data-testid={k.id} className="min-w-0 px-3 sm:px-4 xl:px-5">
+            <div className="text-[13px] text-muted">{k.label}</div>
+            <div data-testid="kpi-waarde" className={`mt-0.5 font-[family-name:var(--font-display)] text-[clamp(1.125rem,2vw,1.5rem)] font-semibold tracking-[-0.022em] tabular-nums [overflow-wrap:anywhere] ${k.hot ? "text-[#c25e00]" : ""}`}>{k.value}</div>
+            <div className={`text-xs ${k.hot ? "font-medium text-[#c25e00]" : "text-muted"}`}>{k.sub}</div>
           </div>
         ))}
       </section>
 
       {total > 0 && (
         <section aria-label="Conversiebalk" className="space-y-1">
-          <div className="flex h-3 rounded-full overflow-hidden bg-line">
+          <div className="flex h-2 gap-[2px] rounded-full overflow-hidden bg-line">
             {funnel.filter((f) => f.n).map((f) => (
               <Link key={f.s} href={href({ tab: f.s })} title={`${STAGE_LABELS[f.s]}: ${f.n}`} aria-label={`${STAGE_LABELS[f.s]}: ${f.n}`}
                 className={`${TAB_COLORS[f.s].dot} hover:opacity-80`} style={{ width: `${(f.n / total) * 100}%` }} />
             ))}
           </div>
-          <p className="text-xs text-muted flex flex-wrap gap-x-3">
+          <p className="pt-1 text-xs text-muted flex flex-wrap gap-x-4 gap-y-1">
             {funnel.map((f) => <span key={f.s} className="inline-flex items-center gap-1"><i className={`inline-block size-2 rounded-full ${TAB_COLORS[f.s].dot}`} />{STAGE_LABELS[f.s]} {f.n}</span>)}
           </p>
         </section>
       )}
 
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Segment boekingssysteem">
+      <nav className="segmented" aria-label="Segment boekingssysteem">
         {SEGMENTS.map((s) => (
           <Link key={s} href={href({ systeem: s === "alle" ? undefined : s })} data-testid={`segment-${s}`}
             aria-current={segment === s ? "page" : undefined}
-            className={`pill ${segment === s ? "bg-navy! text-white!" : ""}`}>
-            {SEGMENT_LABELS[s]} <span className="ml-1 opacity-70">{s === "alle" ? allDeals.length : allDeals.filter((d) => (s === "onbekend" ? d.contact_booking_system === null : d.contact_booking_system === s)).length}</span>
+            className="segment">
+            {SEGMENT_LABELS[s]} <span className="text-muted tabular-nums">{s === "alle" ? allDeals.length : allDeals.filter((d) => (s === "onbekend" ? d.contact_booking_system === null : d.contact_booking_system === s)).length}</span>
           </Link>
         ))}
       </nav>
 
-      <nav className="flex gap-1 overflow-x-auto pb-1 text-sm" role="tablist" aria-label="Pipeline-weergave">
+      <nav className="segmented w-full md:w-auto" role="tablist" aria-label="Pipeline-weergave">
         {BOARD_TABS.map((t) => (
           <Link key={t} href={href({ tab: t === "bord" ? undefined : t })} role="tab" aria-selected={tab === t} data-testid={`tab-${t}`}
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 ${tab === t ? "border-navy bg-navy text-white" : "border-line bg-card hover:bg-bg"}`}>
+            className="segment">
             {t !== "bord" && <i className={`inline-block size-2 rounded-full ${TAB_COLORS[t].dot}`} />}
             {TAB_LABELS[t]}
-            <span className={`rounded-full px-1.5 text-xs ${tab === t ? "bg-white/20" : "bg-bg text-muted"}`}>{counts[t]}</span>
+            <span className="text-muted tabular-nums">{counts[t]}</span>
           </Link>
         ))}
       </nav>

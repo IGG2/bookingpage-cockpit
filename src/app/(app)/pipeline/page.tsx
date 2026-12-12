@@ -51,17 +51,17 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     for (const key of KEYS) if (next[key]) p.set(key, next[key]!);
     return `/pipeline${p.size ? `?${p}` : ""}`;
   };
-  const pill = (active: boolean) => `pill ${active ? "bg-navy! text-white!" : ""}`;
+  const pill = (active: boolean) => `chip${active ? " chip-on" : ""}`;
   const focus = filters.kaart ? data.deals.find((d) => d.id === filters.kaart) : undefined;
 
   if (filters.kaart) {
     return (
       <div className="space-y-4" data-testid="pipeline-focus">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{focus ? focus.contact_name : "Kaart niet gevonden"}</h1>
-          <nav className="flex gap-2 text-sm">
-            <Link href="/vandaag#werkvoorraad" className="pill min-h-9 inline-flex items-center">← Werkvoorraad</Link>
-            <Link href="/pipeline" className="pill min-h-9 inline-flex items-center">Hele pipeline</Link>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="large-title break-words">{focus ? focus.contact_name : "Kaart niet gevonden"}</h1>
+          <nav className="flex flex-wrap gap-2" aria-label="Terug naar overzicht">
+            <Link href="/vandaag#werkvoorraad" className="chip min-h-9">← Werkvoorraad</Link>
+            <Link href="/pipeline" className="chip min-h-9">Hele pipeline</Link>
           </nav>
         </header>
         {focus ? <FocusCard deal={focus} today={localDay(new Date())} />
@@ -71,12 +71,12 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Pipeline</h1>
+    <div className="space-y-6">
+      <header className="flex items-end justify-between gap-3">
+        <h1 className="large-title">Pipeline</h1>
         <QuickAddLead />
       </header>
-      <section className="flex flex-wrap gap-2 text-sm" aria-label="Vandaag in de pipeline">
+      <section className="-mt-3 flex flex-wrap gap-2" aria-label="Vandaag in de pipeline">
         <Link href={href("vandaag", vandaag === "nieuw" ? undefined : "nieuw")} className={pill(vandaag === "nieuw")} data-testid="vandaag-toegevoegd">
           Vandaag toegevoegd: {today.added.length}
         </Link>
@@ -91,7 +91,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         </EmptyState>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2 text-sm">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" aria-label="Filters">
             <Link href={href("kanaal")} className={pill(!kanaal)}>Alle kanalen</Link>
             {CHANNELS.map((c) => (
               <Link key={c} href={href("kanaal", c)} className={pill(kanaal === c)}>{CHANNEL_LABELS[c]}</Link>

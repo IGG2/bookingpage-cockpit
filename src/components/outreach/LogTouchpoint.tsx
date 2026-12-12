@@ -76,10 +76,10 @@ function MomentDialog({ targets, defaultChannel, fixedNote, defaultDirection, on
   }
 
   return (
-    <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-30 grid items-end bg-black/30 backdrop-blur-[3px] md:place-items-center md:p-6" onClick={onClose}>
       <form action={submit} onClick={(e) => e.stopPropagation()} data-testid="contactmoment-venster"
-        className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3 max-h-[92dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <h2 className="font-semibold">Contactmoment vastleggen</h2>
+        className="card w-full max-h-[92dvh] space-y-3 overflow-y-auto rounded-b-none pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_20px_60px_rgb(0_0_0/0.18)] md:max-w-md md:rounded-b-[22px]">
+        <h2 className="card-title">Contactmoment vastleggen</h2>
         {targets.length > 1 ? (
           <label className="block text-sm">Contact
             <select name="target" aria-label="Contact" value={idx} onChange={(e) => { const n = Number(e.target.value); setIdx(n); reset(direction, n); }} className="input mt-1">
@@ -116,7 +116,7 @@ function MomentDialog({ targets, defaultChannel, fixedNote, defaultDirection, on
             </label>
             <div className="flex flex-wrap gap-1.5" aria-label="Snel kiezen">
               {QUICK.map((n) => { const d = plusDays(today, n); return (
-                <button key={n} type="button" onClick={() => setDate(d)} aria-pressed={date === d} className={`pill min-h-9 ${date === d ? "bg-navy! text-white!" : ""}`}>
+                <button key={n} type="button" onClick={() => setDate(d)} aria-pressed={date === d} className={`chip min-h-9${date === d ? " chip-on" : ""}`}>
                   {n === 1 ? "Morgen" : `Over ${n} dagen`}
                 </button>
               ); })}

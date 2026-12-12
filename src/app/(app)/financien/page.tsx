@@ -41,11 +41,11 @@ export default async function FinancienPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Financiën</h1>
+        <h1 className="large-title">Financiën</h1>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-line overflow-hidden text-sm" role="group" aria-label="Rapportagevaluta">
+          <div className="segmented" role="group" aria-label="Rapportagevaluta">
             {(["SRD", "USD"] as const).map((c) => (
-              <Link key={c} href={`/financien?valuta=${c}`} className={`px-3 py-1.5 ${to === c ? "bg-navy text-white" : "bg-card"}`}>{c}</Link>
+              <Link key={c} href={`/financien?valuta=${c}`} aria-current={to === c ? "page" : undefined} className="segment">{c}</Link>
             ))}
           </div>
           <AddPayment today={today} projects={projects} />

@@ -50,6 +50,21 @@ test("Wacht op reactie: oudste eerst, kleurcode, herinnering met één klik klaa
   await expect(page.getByTestId("touchpoints")).toContainText("Herinnering verstuurd (1)");
 });
 
+test("kerncijfers blijven binnen hun kolom op een smal scherm", async ({ page, request }) => {
+  await reset(request, "demo");
+  for (const width of [320, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/pipeline");
+    const values = page.getByTestId("kpi-waarde");
+    await expect(values).toHaveCount(5);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const overflowingValues = await values.evaluateAll((nodes) =>
+      nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
+    );
+    expect(overflowingValues, `Overlopende kerncijfers bij ${width} px`).toEqual([]);
+  }
+});
+
 test("aanbetaling en openstaand saldo per deal; betaling vastleggen werkt het saldo bij", async ({ page, request }) => {
   await reset(request, "demo");
   await page.goto("/pipeline?tab=saldo");

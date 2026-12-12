@@ -69,16 +69,19 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
 
   return (
-    <div className="space-y-4">
-      <section className="card" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
-        <header className="flex items-center gap-4">
-          <div className="grid place-items-center size-12 shrink-0 rounded-xl border border-line text-lg font-semibold">{format(todayDate, "d")}</div>
+    <div className="space-y-5">
+      <section className="space-y-5" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
+        <header className="flex items-center gap-4 pb-1">
+          <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
+            <span className="text-[11px] font-semibold leading-none text-danger">{format(todayDate, "EEE", { locale: nl })}</span>
+            <span className="font-[family-name:var(--font-display)] text-[28px] font-normal leading-[1.05] tracking-[-0.03em]">{format(todayDate, "d")}</span>
+          </div>
           <div className="min-w-0">
-            <div className="text-sm text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</div>
-            <h1 className="text-xl md:text-2xl font-semibold"><span className="sr-only">Vandaag: </span>{greet(hour)} — dit is je dag.</h1>
+            <p className="text-[15px] text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</p>
+            <h1 className="large-title"><span className="sr-only">Vandaag: </span>{greet(hour)}</h1>
           </div>
         </header>
-        <div className="mt-4 border-t border-line pt-3">
+        <div className="card">
           <h2 id="dagbriefing-titel" className="card-title">Dagbriefing</h2>
           <p className="text-sm" data-testid="briefing-samenvatting">{briefing.summary}</p>
           {(briefing.counts.overdueTasks > 0 || briefing.counts.blockedTasks > 0 || briefing.counts.followUps > 0) && (
@@ -104,17 +107,17 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
               ))}
             </ol>
           )}
-          {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="underline">opdrachten</Link> en <Link href="/pipeline" className="underline">pipeline</Link>.</p>}
+          {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="text-accent hover:underline">opdrachten</Link> en <Link href="/pipeline" className="text-accent hover:underline">pipeline</Link>.</p>}
         </div>
       </section>
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
         <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{shownWork.length} {shownWork.length === 1 ? "deal" : "deals"}</span></h2>
-        <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2 text-sm" aria-label="Werkvoorraad filteren">
+        <nav className="flex flex-wrap gap-1.5 pb-2" aria-label="Werkvoorraad filteren">
           {WORK_FILTERS.map((f) => (
             <Link key={f} href={f === "alle" ? "/vandaag#werkvoorraad" : `/vandaag?werk=${f}#werkvoorraad`} scroll={false}
               aria-current={werk === f ? "page" : undefined} data-testid={`werk-filter-${f}`}
-              className={`pill shrink-0 min-h-9 inline-flex items-center gap-1 ${werk === f ? "bg-navy! text-white!" : ""}`}>
+              className="chip min-h-9">
               {WORK_LABELS[f]} <span className="opacity-70" data-testid={`werk-telling-${f}`}>{queue.counts[f]}</span>
             </Link>
           ))}
@@ -144,7 +147,6 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
       </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {/* Vandaag doen */}
         <section className="card md:col-span-2" data-testid="kaart-vandaag">
           <h2 className="card-title">Deadlines deze week <span className="text-muted font-normal">{items.length} {items.length === 1 ? "project" : "projecten"}</span></h2>
           {items.length === 0 ? (
@@ -187,7 +189,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
           <h2 className="card-title">Open deals <Link href="/pipeline" className="text-muted" aria-label="Naar pipeline">↗</Link></h2>
           <div className="text-3xl font-semibold">{openDeals.length}</div>
           <p className="mt-2 text-xs text-muted">
-            {waiting.length > 0 ? <><Link href="/pipeline?tab=wacht" className="font-medium text-ink underline">{waiting.length} wachten op reactie</Link>{remindersDue.length > 0 && <span className="text-orange-700"> · {remindersDue.length} herinnering{remindersDue.length > 1 ? "en" : ""} klaar</span>}: {waiting.map((d) => d.contact_name).join(", ")}</> : "Niemand wacht op een reactie."}
+            {waiting.length > 0 ? <><Link href="/pipeline?tab=wacht" className="font-medium text-accent hover:underline">{waiting.length} wachten op reactie</Link>{remindersDue.length > 0 && <span className="text-orange-700"> · {remindersDue.length} herinnering{remindersDue.length > 1 ? "en" : ""} klaar</span>}: {waiting.map((d) => d.contact_name).join(", ")}</> : "Niemand wacht op een reactie."}
           </p>
           <p className="mt-2 flex flex-wrap gap-2 text-xs" data-testid="deals-vandaag">
             <Link href="/pipeline?vandaag=nieuw" className="pill">{pipeToday.added.length} nieuw vandaag</Link>
@@ -202,7 +204,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             {[
               { v: f.interacties, cls: "inset-0 bg-bg", pos: "top-2" },
               { v: f.gesprek, cls: "inset-5 bg-line", pos: "top-8" },
-              { v: f.offerte, cls: "inset-11 bg-navy-soft/30", pos: "top-14" },
+              { v: f.offerte, cls: "inset-11 bg-black/20", pos: "top-14" },
               { v: f.gewonnen, cls: "inset-[4.25rem] bg-gold", pos: "" },
             ].map((c, i) => (
               <div key={i} className={`absolute rounded-full ${c.cls} grid ${i === 3 ? "place-items-center" : "justify-items-center"}`}>
@@ -214,7 +216,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
         </section>
 
         <section className="card md:col-span-2" data-testid="kaart-opdrachten">
-          <h2 className="card-title">Opdrachten <Link href={tasksHref()} className="text-sm font-normal text-navy underline">Naar opdrachten</Link></h2>
+          <h2 className="card-title">Opdrachten <Link href={tasksHref()} className="text-sm font-normal text-accent hover:underline">Naar opdrachten</Link></h2>
           <p className="text-sm text-muted">{stats.open} open · {stats.overdue} te laat · {stats.blocked} geblokkeerd</p>
           {attention.length > 0 ? (
             <ul className="mt-2 divide-y divide-line">
@@ -246,7 +248,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
                 return (
                   <li key={g.id} className="text-sm">
                     <div className="flex justify-between gap-2"><span className="font-medium">{g.title}</span><GoalStep id={g.id} current={g.current} /></div>
-                    <div className="mt-1 h-1.5 rounded-full bg-bg overflow-hidden"><div className={`h-full ${p.onSchedule ? "bg-navy" : "bg-danger"}`} style={{ width: `${p.pct}%` }} /></div>
+                    <div className="mt-1 h-1.5 rounded-full bg-fill overflow-hidden"><div className={`h-full ${p.onSchedule ? "bg-accent" : "bg-danger"}`} style={{ width: `${p.pct}%` }} /></div>
                     <div className="mt-1 flex justify-between text-xs text-muted">
                       <span>{p.pct >= 100 ? "Gehaald" : p.onSchedule ? "Op schema" : "Achter op schema"}</span>
                       <span>{g.current.toLocaleString("nl-NL")} / {g.target.toLocaleString("nl-NL")}{p.pct < 100 && ` · nog ${Math.max(0, left)} dagen`}</span>
@@ -262,7 +264,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
         <section className="card" data-testid="kaart-week">
           <h2 className="card-title">Deze week <span className="text-muted font-normal">week {format(todayDate, "I")}</span></h2>
           <WeekRhythm week={week} today={today} done={data.routine.filter((r) => r.done).map((r) => r.date)} />
-          <p className="mt-3 text-xs text-muted">Een vinkje = je dagelijkse outreach gedaan. De gouden rand is vandaag.</p>
+          <p className="mt-3 text-xs text-muted">Een vinkje = je dagelijkse outreach gedaan. De rode ring is vandaag.</p>
         </section>
 
         {/* Vastleggen */}

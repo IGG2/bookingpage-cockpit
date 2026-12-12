@@ -8,8 +8,8 @@ const toCents = parseAmount;
 
 function Modal({ title, onClose, onSubmit, children, pending }: { title: string; onClose: () => void; onSubmit: (fd: FormData) => void; children: React.ReactNode; pending: boolean }) {
   return (
-    <div className="fixed inset-0 z-30 bg-navy/40 grid items-end md:place-items-center" onClick={onClose}>
-      <form action={onSubmit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none md:rounded-2xl w-full md:max-w-md space-y-3">
+    <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[3px] grid items-end md:place-items-center p-0 md:p-6" onClick={onClose}>
+      <form action={onSubmit} onClick={(e) => e.stopPropagation()} className="card rounded-b-none rounded-t-[22px] md:rounded-[22px] shadow-[0_20px_60px_rgb(0_0_0/0.18)] w-full md:max-w-md space-y-3">
         <h2 className="font-semibold">{title}</h2>
         {children}
         <div className="flex gap-2 justify-end">
@@ -100,8 +100,8 @@ export function MarkReceived({ id }: { id: string }) {
 export function FxRateForm({ today, current }: { today: string; current: number | null }) {
   const [pending, start] = useTransition();
   return (
-    <form className="flex items-end gap-2" action={(fd) => start(() => setFxRateAction({ date: today, usd_to_srd: Number(String(fd.get("rate")).replace(",", ".")) }))}>
-      <label className="text-sm flex-1">Koers USD → SRD<input name="rate" required inputMode="decimal" defaultValue={current ?? ""} className="input mt-1" /></label>
+    <form className="flex flex-wrap items-end gap-2" action={(fd) => start(() => setFxRateAction({ date: today, usd_to_srd: Number(String(fd.get("rate")).replace(",", ".")) }))}>
+      <label className="text-sm min-w-[7rem] flex-1">Koers USD → SRD<input name="rate" required inputMode="decimal" defaultValue={current ?? ""} className="input mt-1" /></label>
       <button className="btn-primary" disabled={pending}>Koers opslaan</button>
     </form>
   );
