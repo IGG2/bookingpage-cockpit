@@ -1,0 +1,81 @@
+import { expect, test, type Page } from "@playwright/test";
+import { reset } from "./helpers";
+
+// Demo-data (fictief): Coach Ray Fit benaderd 6 dagen geleden, Salon Glow offerte 4 dagen, Spa Serene demo 1 dag
+// met aanbetaling, Studio Bloom prospect met eigen systeem.
+const card = (page: Page, name: string) => page.locator("article", { hasText: name });
+
+test("dashboard: kerncijfers, conversiebalk, tabs met aantallen en kleuren", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline");
+  for (const k of ["kpi-open", "kpi-wacht", "kpi-aanbetaald", "kpi-saldo", "kpi-conversie"]) await expect(page.getByTestId(k)).toBeVisible();
+  await expect(page.getByTestId("kpi-wacht")).toContainText("3");
+  await expect(page.getByTestId("kpi-wacht")).toContainText("2 herinneringen klaar");
+  await expect(page.getByLabel("Conversiebalk")).toBeVisible();
+  await expect(page.getByTestId("tab-prospect")).toContainText("1");
+  await expect(page.getByTestId("tab-demo")).toContainText("1");
+  await expect(page.getByTestId("kolom-prospect").getByText("Studio Bloom")).toBeVisible();
+  await expect(page.getByTestId("kolom-demo").getByText("Spa Serene")).toBeVisible();
+  // Historische fase zonder bekende ingangsdatum: herkenbare benadering
+  await expect(card(page, "Salon Glow").getByTestId("dagen-in-fase")).toHaveText(/^≈\d+d in fase$/);
+  await expect(card(page, "Lux Lashes").getByTestId("dagen-in-fase")).toHaveText(/^\d+d in fase$/);
+  // Benaderd met het kanaal erbij
+  await expect(card(page, "Coach Ray Fit").getByTestId("benaderd-via")).toHaveText("via WhatsApp");
+});
+
+test("Wacht op reactie: oudste eerst, kleurcode, herinnering met één klik klaar en apart vastleggen", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline");
+  await page.getByTestId("tab-wacht").click();
+  const list = page.getByTestId("tablijst-wacht");
+  await expect(list.locator("article")).toHaveCount(3);
+  await expect(list.locator("article").first()).toContainText("Coach Ray Fit");
+  await expect(card(page, "Spa Serene").getByTestId("wacht-badge")).toHaveText("Wacht 1 dag");
+  await expect(card(page, "Spa Serene").getByTestId("herinnering")).toHaveCount(0); // pas na 2 dagen
+
+  const glow = card(page, "Salon Glow");
+  await expect(glow.getByTestId("wacht-badge")).toHaveText("Wacht 4 dagen");
+  await expect(glow.getByTestId("herinnering")).toContainText("4 dagen geen reactie");
+  await expect(glow.getByRole("link", { name: "Concept openen in WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5975550190\?text=.*offerte/);
+  // Concept openen legt niets vast; pas "Verstuurd? Herinnering vastleggen" doet dat en start de wachttijd opnieuw.
+  await expect(glow.getByTestId("herinnering")).toContainText("Opent alleen het concept");
+  await glow.getByRole("button", { name: "Verstuurd? Herinnering vastleggen" }).click();
+  await expect(glow.getByTestId("wacht-badge")).toHaveText("Wacht op reactie · vandaag · 1× herinnerd");
+  await expect(glow.getByTestId("herinnering")).toHaveCount(0);
+  await page.goto("/outreach");
+  await expect(page.getByTestId("touchpoints")).toContainText("Herinnering verstuurd (1)");
+});
+
+test("aanbetaling en openstaand saldo per deal; betaling vastleggen werkt het saldo bij", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline?tab=saldo");
+  const serene = card(page, "Spa Serene");
+  await expect(serene.getByTestId("aanbetaling")).toHaveText(/SRD\s?1[.,]500/);
+  await expect(serene.getByTestId("saldo")).toHaveText(/SRD\s?4[.,]500/);
+  await serene.getByRole("button", { name: "Betaling vastleggen" }).click();
+  await serene.getByLabel("Bedrag ontvangen").fill("1000");
+  await serene.getByRole("button", { name: "Opslaan" }).click();
+  await expect(serene.getByTestId("saldo")).toHaveText(/SRD\s?3[.,]500/);
+  await expect(serene.getByTestId("aanbetaling")).toHaveText(/SRD\s?2[.,]500/);
+});
+
+test("segment: filter op boekingssysteem en andere pitch; segment instellen per prospect", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline");
+  await page.getByTestId("segment-heeft").click();
+  await expect(page.locator("article")).toHaveCount(1);
+  const bloom = card(page, "Studio Bloom");
+  await expect(bloom.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (eigen app)");
+  await expect(bloom.getByTestId("segment-aanpak")).toContainText("Pitch: overstappen of aanvullen");
+
+  await page.getByTestId("segment-alle").click();
+  const lux = card(page, "Lux Lashes");
+  await expect(lux.getByTestId("segment-aanpak")).toContainText("Eerst uitzoeken");
+  await lux.getByTestId("segment-aanpak").locator("summary").click();
+  await lux.getByLabel("Boekingssysteem Lux Lashes").selectOption("geen");
+  await expect(lux.getByTestId("segment-badge")).toHaveText("Nog geen systeem");
+  await expect(lux.getByTestId("segment-aanpak")).toContainText("van DM's naar een eigen boekingspagina");
+  await page.getByTestId("segment-geen").click();
+  await expect(page.locator("article", { hasText: "Lux Lashes" })).toBeVisible();
+  await expect(page.locator("article", { hasText: "Studio Bloom" })).toHaveCount(0);
+});

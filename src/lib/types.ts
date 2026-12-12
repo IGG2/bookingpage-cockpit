@@ -1,7 +1,7 @@
 export const CURRENCIES = ["SRD", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-export const DEAL_STAGES = ["nieuw", "benaderd", "gesprek", "offerte", "gewonnen", "verloren"] as const;
+export const DEAL_STAGES = ["nieuw", "prospect", "benaderd", "gesprek", "demo", "offerte", "gewonnen", "verloren"] as const;
 export type DealStage = (typeof DEAL_STAGES)[number];
 
 export const PROJECT_STAGES = ["intake", "design", "bouw", "review_klant", "live", "onderhoud"] as const;
@@ -22,6 +22,10 @@ export type ServiceType = (typeof SERVICE_TYPES)[number];
 export const CHANNELS = ["whatsapp", "instagram", "facebook", "tiktok", "mail", "telefoon", "persoonlijk"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
+export const BOOKING_SYSTEMS = ["geen", "heeft"] as const;
+export type BookingSystem = (typeof BOOKING_SYSTEMS)[number];
+export const BOOKING_SYSTEM_LABELS: Record<BookingSystem, string> = { geen: "Nog geen systeem", heeft: "Heeft al een systeem" };
+
 export type PaymentType = "aanbetaling" | "eindbetaling" | "maandelijks";
 export type PaymentStatus = "verwacht" | "ontvangen";
 export type SubscriptionStatus = "actief" | "gepauzeerd" | "gestopt";
@@ -38,6 +42,8 @@ export type Contact = {
   /** Publieke kanalen en bron (prospect-intake). whatsapp_ok: false = nummer is niet als WhatsApp getoond. */
   website: string | null; whatsapp_ok: boolean | null; source_url: string | null; source_checked_on: string | null;
   origin: "intake" | null;
+  /** Segment: heeft de zaak al een boekings-/bestelsysteem? null = onbekend. */
+  booking_system: BookingSystem | null; booking_system_name: string | null;
 };
 export type Deal = {
   id: string; contact_id: string; service: ServiceType | null; value_cents: number; currency: Currency;
@@ -47,6 +53,10 @@ export type Deal = {
   won_at: string | null;
   /** Door de gebruiker gekozen contactkanaal en instructie voor de volgende stap. */
   outreach_channel: Channel | null; outreach_note: string | null;
+  /** Sinds wanneer de deal in de huidige fase staat (databasetrigger). */
+  stage_changed_at: string;
+  /** true = ingangsdatum onbekend (historische fase of direct in een latere fase aangemaakt): benadering. */
+  stage_since_estimated: boolean;
 };
 export type Touchpoint = {
   id: string; contact_id: string; channel: Channel; direction: "in" | "uit"; note: string | null;
@@ -72,7 +82,7 @@ export type Task = {
   updated_at: string;
 };
 export type Payment = {
-  id: string; project_id: string | null; amount_cents: number; currency: Currency; type: PaymentType;
+  id: string; project_id: string | null; deal_id: string | null; amount_cents: number; currency: Currency; type: PaymentType;
   status: PaymentStatus; date: string;
 };
 export type Subscription = {
@@ -85,7 +95,7 @@ export type RoutineCheck = { date: string; done: boolean };
 export type Note = { id: string; contact_id: string | null; body: string; created_at: string };
 
 export const STAGE_LABELS: Record<DealStage, string> = {
-  nieuw: "Nieuw", benaderd: "Benaderd", gesprek: "Gesprek", offerte: "Offerte", gewonnen: "Gewonnen", verloren: "Verloren",
+  nieuw: "Nieuw", prospect: "Prospects", benaderd: "Benaderd", gesprek: "Gesprek", demo: "Demo", offerte: "Offerte", gewonnen: "Gewonnen", verloren: "Verloren",
 };
 export const PROJECT_STAGE_LABELS: Record<ProjectStage, string> = {
   intake: "Intake", design: "Design", bouw: "Bouw", review_klant: "Review klant", live: "Live", onderhoud: "Onderhoud",

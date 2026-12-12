@@ -4,7 +4,12 @@ import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { formatMoney, parseAmount } from "@/lib/money";
 import { ContactPlan } from "./ContactPlan";
-import { CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
+import { DealMoneyPanel } from "./DealMoneyPanel";
+import { ReminderPanel } from "./ReminderPanel";
+import { TAB_COLORS, WAIT_COLORS } from "@/lib/board";
+import { differenceInCalendarDays, parseISO } from "date-fns";
+import { localDay } from "@/lib/today";
+import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
 
@@ -13,6 +18,8 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
   const [, start] = useTransition();
   const open = deal.stage !== "gewonnen" && deal.stage !== "verloren";
   const overdue = open && (!deal.next_action_date || deal.next_action_date < today);
+  const daysInStage = Math.max(0, differenceInCalendarDays(parseISO(today), parseISO(localDay(new Date(deal.stage_changed_at)))));
+  const w = deal.wait;
 
   function save(fd: FormData) {
     const s = (k: string) => String(fd.get(k) ?? "").trim();
@@ -31,10 +38,19 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
   }
 
   return (
-    <article id={deal.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)} className="card p-3 text-sm space-y-2 cursor-grab">
+    <article id={deal.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
+      data-stage={deal.stage} className={`card p-3 text-sm space-y-2 cursor-grab border-l-4 ${TAB_COLORS[deal.stage].border}`}>
       <div className="flex justify-between gap-2">
         <button className="font-medium text-left hover:underline" onClick={() => setEdit((v) => !v)}>{deal.contact_name}</button>
         <span className="text-muted whitespace-nowrap">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
+      </div>
+      <div className="flex flex-wrap gap-1" data-testid="status-badges">
+        {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-indigo-100! text-indigo-900!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
+        {w && <span className={`pill ${WAIT_COLORS[w.level]}`} data-testid="wacht-badge">{w.days === 0 ? "Wacht op reactie · vandaag" : `Wacht ${w.days} ${w.days === 1 ? "dag" : "dagen"}`}{w.reminders ? ` · ${w.reminders}× herinnerd` : ""}</span>}
+        {open && (deal.stage_since_estimated
+          ? <span className="pill italic" title="Benadering: de exacte ingangsdatum van deze fase is onbekend (gerekend vanaf aanmaken)" data-testid="dagen-in-fase">≈{daysInStage}d in fase</span>
+          : <span className="pill" title="Dagen in deze fase" data-testid="dagen-in-fase">{daysInStage}d in fase</span>)}
+        {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-violet-100! text-violet-900!" : "bg-sky-100! text-sky-900!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
       </div>
       {(deal.service || deal.contact_priority || deal.contact_phase) && (
         <div className="flex flex-wrap gap-1">
@@ -52,6 +68,8 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
         {DEAL_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
       </select>
       {deal.contact_pitch && <p className="text-xs text-muted" title="Aanhaakpunt (intern)">💡 {deal.contact_pitch}</p>}
+      <DealMoneyPanel deal={deal} />
+      {open ? <ReminderPanel deal={deal} onMove={onMove} /> : null}
       {open ? <ContactPlan deal={deal} /> : null}
       {edit && (
         <form action={save} className="space-y-2 border-t border-line pt-2">

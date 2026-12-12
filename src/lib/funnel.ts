@@ -1,6 +1,6 @@
 import type { Deal, DealStage, Goal } from "./types";
 
-const ORDER: DealStage[] = ["nieuw", "benaderd", "gesprek", "offerte", "gewonnen"];
+const ORDER: DealStage[] = ["nieuw", "prospect", "benaderd", "gesprek", "demo", "offerte", "gewonnen"];
 const reached = (d: Deal, s: DealStage) => d.stage !== "verloren" && ORDER.indexOf(d.stage) >= ORDER.indexOf(s);
 
 /** Cumulatieve funnel: een deal in 'offerte' telt ook bij 'gesprek'. */

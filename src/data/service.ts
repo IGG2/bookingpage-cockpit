@@ -1,5 +1,8 @@
 import { normalizePhone } from "@/lib/phone";
 import { classifyProspects, type ParsedProspects } from "@/lib/prospects";
+import { dealMoney } from "@/lib/deal-money";
+import { latestRate } from "@/lib/money";
+import { reminderState } from "@/lib/reminders";
 import { localDay } from "@/lib/today";
 import type { DealStage } from "@/lib/types";
 import type { Repo } from "./repo";
@@ -35,7 +38,9 @@ export async function logTouchpoint(repo: Repo, input: TouchpointIn, now = new D
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!deal) return;
   const patch: { stage?: DealStage; next_action_date?: string } = {};
-  if (v.direction === "uit" && deal.stage === "nieuw") patch.stage = "benaderd";
+  // Eerste uitgaande bericht: Nieuw/Prospects → Benaderd. Een reactie op een benaderde prospect: → Gesprek.
+  if (v.direction === "uit" && (deal.stage === "nieuw" || deal.stage === "prospect")) patch.stage = "benaderd";
+  if (v.direction === "in" && deal.stage === "benaderd") patch.stage = "gesprek";
   if (v.nextActionDate) patch.next_action_date = v.nextActionDate;
   if (Object.keys(patch).length) await repo.update("deals", deal.id, patch);
 }
@@ -50,7 +55,7 @@ export async function moveDeal(repo: Repo, id: string, stage: DealStage) {
   await repo.insert("projects", { deal_id: id, name: contact?.name ?? "Nieuw project", type: deal.service, stage: "intake" });
 }
 
-export async function getDashboardData(repo: Repo) {
+export async function getDashboardData(repo: Repo, now = new Date()) {
   const [contacts, deals, touchpoints, projects, payments, subs, rates, goals, notes, routine] = await Promise.all([
     repo.list("contacts"), repo.list("deals"), repo.list("touchpoints"), repo.list("projects"), repo.list("payments"),
     repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(),
@@ -58,6 +63,9 @@ export async function getDashboardData(repo: Repo) {
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const lastOut = new Map<string, string>();
   for (const t of touchpoints) if (t.direction === "uit" && (!lastOut.has(t.contact_id) || t.at > lastOut.get(t.contact_id)!)) lastOut.set(t.contact_id, t.at);
+  const touchesBy = new Map<string, typeof touchpoints>();
+  for (const t of touchpoints) touchesBy.set(t.contact_id, [...(touchesBy.get(t.contact_id) ?? []), t]);
+  const rate = latestRate(rates, now);
   return {
     contacts,
     deals: deals.map((d) => {
@@ -70,6 +78,11 @@ export async function getDashboardData(repo: Repo) {
         contact_instagram: c?.instagram ?? null, contact_website: c?.website ?? null,
         contact_source_url: c?.source_url ?? null, contact_source_checked_on: c?.source_checked_on ?? null,
         contact_origin: c?.origin ?? null, contact_location: c?.location ?? null,
+        contact_booking_system: c?.booking_system ?? null, contact_booking_system_name: c?.booking_system_name ?? null,
+        /** Kanaal van het laatste uitgaande contactmoment (voor "Benaderd via …"). */
+        contact_last_out_channel: [...(touchesBy.get(d.contact_id) ?? [])].filter((t) => t.direction === "uit").sort((a, b) => b.at.localeCompare(a.at))[0]?.channel ?? null,
+        wait: reminderState(d.stage, touchesBy.get(d.contact_id) ?? [], now),
+        money: dealMoney(d, payments, projects, rate),
       };
     }),
     touchpoints, projects, payments, subs, rates, goals, notes, routine, touchpointCount: touchpoints.length,

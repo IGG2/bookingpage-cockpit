@@ -5,11 +5,11 @@ import { localDay } from "@/lib/today";
 import type { ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
-  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null },
+  contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null, booking_system: null, booking_system_name: null },
   deals: { service: null, value_cents: 0, currency: "SRD", stage: "nieuw", probability: 20, next_action: null, next_action_date: null, expected_close: null, won_at: null, outreach_channel: null, outreach_note: null },
   touchpoints: { note: null, replied: false },
   projects: { deal_id: null, type: null, stage: "intake", deadline: null, github_repo: null, vercel_project: null, live_url: null },
-  payments: { project_id: null },
+  payments: { project_id: null, deal_id: null },
   subscriptions: { contact_id: null, project_id: null, status: "actief" },
   fx_rates: {},
   goals: { current: 0 },
@@ -92,6 +92,14 @@ export class MemoryRepo implements Repo {
 
   /** Zelfde regel als de databasetrigger: won_at bij overgang naar gewonnen, weg bij teruggaan. */
   private wonRule(d: Tables["deals"], before: string | null) {
+    // Zoals trigger deals_stage_changed_at: nieuw record → nu (tenzij meegegeven), faseovergang → nu.
+    if (before === null) {
+      d.stage_changed_at ??= d.created_at ?? new Date().toISOString();
+      d.stage_since_estimated = d.stage !== "nieuw" && d.stage !== "prospect";
+    } else if (before !== d.stage) {
+      d.stage_changed_at = new Date().toISOString();
+      d.stage_since_estimated = false;
+    }
     if (d.stage !== "gewonnen") d.won_at = null;
     else if (before === null) d.won_at ??= new Date().toISOString(); // nieuw record: meegegeven moment blijft
     else if (before !== "gewonnen" || !d.won_at) d.won_at = new Date().toISOString();
@@ -132,7 +140,7 @@ export class MemoryRepo implements Repo {
       if (sid) byId.set(sid.toUpperCase(), c);
       newContacts.push(c);
       newDeals.push({
-        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: now, contact_id: c.id, stage: r.stage,
+        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: now, stage_changed_at: now, stage_since_estimated: r.stage !== "nieuw" && r.stage !== "prospect", contact_id: c.id, stage: r.stage,
         service: r.service, next_action: r.next_action, next_action_date: r.next_action_date,
       });
     }
@@ -194,7 +202,7 @@ export class MemoryRepo implements Repo {
       };
       this.store.contacts.push(c);
       this.store.deals.push({
-        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: ts, contact_id: c.id, stage: "nieuw",
+        ...(DEFAULTS.deals as Tables["deals"]), id: crypto.randomUUID(), created_at: ts, stage_changed_at: ts, stage_since_estimated: false, contact_id: c.id, stage: "nieuw",
         service: it.service_fit, next_action: "Kanaal en aanpak kiezen", next_action_date: today,
       });
       nieuw++;

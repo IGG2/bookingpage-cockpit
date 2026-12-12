@@ -41,7 +41,7 @@ test("import: voorvertoning slaat niets op; import maakt contacten + deals", asy
   const contacts = await repo.list("contacts");
   const deals = await repo.list("deals");
   expect(contacts.map((c) => [c.source_id, c.phone_e164, c.source_channel])).toContainEqual(["FX003", "+5975550103", "whatsapp"]);
-  expect(deals.map((d) => d.stage).sort()).toEqual(["benaderd", "benaderd", "nieuw", "nieuw", "verloren"]);
+  expect(deals.map((d) => d.stage).sort()).toEqual(["benaderd", "benaderd", "prospect", "prospect", "verloren"]);
 });
 
 test("herimport: geen dubbele contacten of deals, handmatige opvolging en status blijven, nieuwe leads erbij", async () => {

@@ -127,6 +127,8 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211174705_rpc_grants.sql",
     "20261211184111_prospect_import.sql",
     "20261211193244_prospect_intake.sql",
+    "20261212010447_pipeline_stages.sql",
+    "20261212010919_pipeline_prospects.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -487,4 +489,90 @@ test("intake rechten: anon leest niets; ingelogde leden lezen geen hash, kunnen 
   // Lid van W4 ziet de sleutels van W3 niet
   const other = await asUser(U4, async () => (await db.query<{ workspace_id: string }>("select distinct workspace_id from intake_keys")).rows);
   expect(other).toEqual([{ workspace_id: W4 }]);
+});
+
+// ── Pipeline-dashboard ──────────────────────────────────────────────────────
+
+test("pipeline: fases in volgorde, inclusief Prospects en Demo", async () => {
+  const r = await db.query<{ v: string }>("select unnest(enum_range(null::deal_stage))::text as v");
+  expect(r.rows.map((x) => x.v)).toEqual(["nieuw", "prospect", "benaderd", "gesprek", "demo", "offerte", "gewonnen", "verloren"]);
+});
+
+test("pipeline herindeling met oude timestamps: Excel → Prospects, intake blijft Nieuw, ingangsdatum behouden; benadering gemarkeerd", async () => {
+  // Aparte database: alle migraties vóór de herindeling, dan historische data, dan de herindeling + trigger.
+  const old = new PGlite();
+  await old.exec(`
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create role authenticated; create role anon; create role service_role bypassrls;
+  `);
+  const files = migrationFiles();
+  const split = files.indexOf("20261212010919_pipeline_prospects.sql");
+  for (const f of files.slice(0, split)) await old.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  const W = "10000000-0000-0000-0000-000000000601";
+  // Historische deals van vóór deze migratie: tijdelijk zonder trigger aangemaakt, zoals in productie.
+  await old.exec(`
+    insert into workspaces (id, name) values ('${W}', 'Historie');
+    insert into contacts (id, workspace_id, name) values
+      ('60000000-0000-0000-0000-000000000001', '${W}', 'Excel Prospect'),
+      ('60000000-0000-0000-0000-000000000003', '${W}', 'Al Benaderd'),
+      ('60000000-0000-0000-0000-000000000004', '${W}', 'Gewonnen Klant');
+    insert into contacts (id, workspace_id, name, origin) values ('60000000-0000-0000-0000-000000000002', '${W}', 'Intake Prospect', 'intake');
+  `);
+  // De backfill uit migratie 1 draait bij lege tabellen; simuleer hem voor deze historische rijen.
+  await old.exec(`
+    insert into deals (workspace_id, contact_id, stage, created_at, won_at) values
+      ('${W}', '60000000-0000-0000-0000-000000000001', 'nieuw', '2026-10-01T12:00:00Z', null),
+      ('${W}', '60000000-0000-0000-0000-000000000002', 'nieuw', '2026-12-10T12:00:00Z', null),
+      ('${W}', '60000000-0000-0000-0000-000000000003', 'benaderd', '2026-11-01T12:00:00Z', null),
+      ('${W}', '60000000-0000-0000-0000-000000000004', 'gewonnen', '2026-09-01T12:00:00Z', '2026-11-20T12:00:00Z');
+    update deals set
+      stage_changed_at = case when stage = 'gewonnen' and won_at is not null then won_at else created_at end,
+      stage_since_estimated = not (stage = 'nieuw' or (stage = 'gewonnen' and won_at is not null));
+  `);
+  for (const f of files.slice(split)) await old.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  const q = async () => (await old.query<{ name: string; stage: string; since: string; est: boolean }>(`
+    select c.name, d.stage::text as stage, to_char(d.stage_changed_at at time zone 'UTC', 'YYYY-MM-DD') as since, d.stage_since_estimated as est
+    from deals d join contacts c on c.id = d.contact_id order by c.name`)).rows;
+  expect(await q()).toEqual([
+    { name: "Al Benaderd", stage: "benaderd", since: "2026-11-01", est: true },
+    { name: "Excel Prospect", stage: "prospect", since: "2026-10-01", est: false },
+    { name: "Gewonnen Klant", stage: "gewonnen", since: "2026-11-20", est: false },
+    { name: "Intake Prospect", stage: "nieuw", since: "2026-12-10", est: false },
+  ]);
+  // Na de herindeling: andere wijzigingen laten de datum staan; een faseovergang zet hem exact op nu.
+  await old.exec(`update deals set next_action = 'x'`);
+  expect((await q()).map((r) => r.since)).toEqual(["2026-11-01", "2026-10-01", "2026-11-20", "2026-12-10"]);
+  await old.exec(`update deals set stage = 'gesprek' where stage = 'benaderd'`);
+  const moved = (await q()).find((r) => r.name === "Al Benaderd")!;
+  expect(moved.stage).toBe("gesprek");
+  expect(moved.est).toBe(false);
+  expect(moved.since > "2026-12-01").toBe(true);
+  // Nieuw aangemaakt direct in een latere fase = benadering; in Nieuw/Prospects = exact.
+  await old.exec(`insert into deals (workspace_id, contact_id, stage) values ('${W}', '60000000-0000-0000-0000-000000000003', 'benaderd'), ('${W}', '60000000-0000-0000-0000-000000000001', 'prospect')`);
+  const fresh = (await old.query<{ stage: string; est: boolean }>(`select stage::text as stage, stage_since_estimated as est from deals where created_at > now() - interval '1 minute' order by stage`)).rows;
+  expect(fresh).toEqual([{ stage: "benaderd", est: true }, { stage: "prospect", est: false }]);
+  await old.close();
+});
+
+test("pipeline: betaling aan deal gekoppeld (alleen dezelfde werkruimte), segment alleen geen/heeft, functie niet direct aanroepbaar", async () => {
+  const W = "10000000-0000-0000-0000-000000000501", W2X = "10000000-0000-0000-0000-000000000502";
+  await db.exec(`
+    insert into workspaces (id, name) values ('${W}', 'Pipeline'), ('${W2X}', 'Andere');
+    insert into contacts (id, workspace_id, name) values ('50000000-0000-0000-0000-000000000001', '${W}', 'Betaal Salon');
+    insert into deals (workspace_id, contact_id, stage) values ('${W}', '50000000-0000-0000-0000-000000000001', 'offerte');
+  `);
+  const d = (await db.query<{ id: string }>(`select id from deals where workspace_id = '${W}' limit 1`)).rows[0].id;
+  await db.exec(`insert into payments (workspace_id, deal_id, amount_cents, currency, type, status, date) values ('${W}', '${d}', 150000, 'SRD', 'aanbetaling', 'ontvangen', '2026-12-11')`);
+  expect((await db.query<{ n: number }>(`select count(*)::int as n from payments where deal_id = '${d}'`)).rows[0].n).toBe(1);
+  // Zelfde deal vanuit een andere werkruimte koppelen kan niet (samengestelde FK).
+  await expect(db.exec(`insert into payments (workspace_id, deal_id, amount_cents, currency, type, status, date) values ('${W2X}', '${d}', 100, 'SRD', 'aanbetaling', 'ontvangen', '2026-12-11')`)).rejects.toThrow(/payments_deal_same_workspace/);
+  // Deal verwijderen ontkoppelt de betaling, maar laat werkruimte en bedrag staan.
+  await db.exec(`delete from deals where id = '${d}'`);
+  expect((await db.query<{ ws: string; deal: string | null }>(`select workspace_id as ws, deal_id as deal from payments where amount_cents = 150000 and workspace_id = '${W}'`)).rows).toEqual([{ ws: W, deal: null }]);
+  await expect(db.exec(`update contacts set booking_system = 'misschien' where workspace_id = '${W}'`)).rejects.toThrow(/check/);
+  await db.exec(`update contacts set booking_system = 'heeft', booking_system_name = 'eigen app' where workspace_id = '${W}'`);
+  const g = await db.query<{ r: string }>(`select r.rolname as r from pg_roles r where has_function_privilege(r.oid, 'public.set_deal_stage_changed_at()', 'execute') and r.rolname in ('anon','authenticated')`);
+  expect(g.rows).toEqual([]);
 });

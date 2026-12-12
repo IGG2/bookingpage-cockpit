@@ -29,7 +29,7 @@ test("Excel-import: voorvertoning nieuw/bestaand/ongeldig, daarna in de pipeline
   await panel.getByRole("button", { name: "5 prospects importeren" }).click();
   await expect(panel.getByRole("status")).toHaveText("5 nieuw toegevoegd. 0 stonden al in Cockpit en zijn niet overschreven. 5 ongeldige rijen overgeslagen.");
   await expect(page.getByTestId("kolom-benaderd").locator("article")).toHaveCount(2);
-  await expect(page.getByTestId("kolom-nieuw").locator("article")).toHaveCount(2);
+  await expect(page.getByTestId("kolom-prospect").locator("article")).toHaveCount(2);
   await expect(page.getByTestId("kolom-verloren").getByText("Spa Zonnehoek")).toBeVisible();
   const aurora = card(page, "Studio Aurora Nails");
   await expect(aurora.getByTestId("prio")).toHaveText("Prio A");
@@ -63,7 +63,7 @@ test("herimport: geen dubbele contacten of deals, handmatige status en opvolging
   await expect(page.getByTestId("kolom-gesprek").getByText("Studio Aurora Nails")).toBeVisible();
   await expect(card(page, "Studio Aurora Nails")).toContainText("Feedback op demo vragen · 2026-12-09");
   await expect(card(page, "Studio Aurora Nails").getByTestId("prio")).toHaveText("Prio A");
-  await expect(page.getByTestId("kolom-nieuw").getByText("Nagelstudio Kolibrie")).toBeVisible();
+  await expect(page.getByTestId("kolom-prospect").getByText("Nagelstudio Kolibrie")).toBeVisible();
 
   // Nog een keer: niets nieuws
   await page.reload();
@@ -120,7 +120,7 @@ test("Open in WhatsApp: bewerkbaar bericht, opent wa.me en registreert géén co
   await page.goto("/outreach");
   await expect(page.getByTestId("touchpoints")).toContainText("Nog niets gelogd.");
   await page.goto("/pipeline");
-  await expect(page.getByTestId("kolom-nieuw").getByText("Kapsalon Morgenrood")).toBeVisible();
+  await expect(page.getByTestId("kolom-prospect").getByText("Kapsalon Morgenrood")).toBeVisible();
 
   // Zelf vastleggen via de bestaande outreach-log, vanaf de kaart
   const k2 = card(page, "Kapsalon Morgenrood");
