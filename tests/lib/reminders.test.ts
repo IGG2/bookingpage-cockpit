@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { MAX_REMINDERS, REMINDER_NOTE, reminderDue, reminderMessage, reminderState } from "@/lib/reminders";
+import { MAX_REMINDERS, REMINDER_NOTE, reminderDraftLink, reminderDue, reminderMessage, reminderState } from "@/lib/reminders";
 
 const now = new Date("2026-12-12T15:00:00Z"); // 12:00 Paramaribo
 const t = (at: string, direction: "in" | "uit" = "uit", note: string | null = null) => ({ at, direction, channel: "whatsapp" as const, note });
@@ -37,4 +37,15 @@ test("herinneringsbericht past bij fase, segment en volgnummer", () => {
   expect(reminderMessage({ ...d, stage: "benaderd", booking_system: "heeft" })).toMatch(/al een systeem/);
   expect(reminderMessage({ ...d, stage: "benaderd", booking_system: "geen" })).toMatch(/terug op mijn bericht/);
   expect(reminderMessage({ ...d, stage: "benaderd" }, 2)).toMatch(/laatste berichtje/);
+});
+
+test("concept gebruikt het oorspronkelijke kanaal en respecteert de WhatsApp-instelling", () => {
+  const contact = {
+    contact_phone_e164: "+5975550112", contact_whatsapp_ok: false,
+    contact_email: "studio@example.com", contact_instagram: null,
+  };
+  expect(reminderDraftLink("whatsapp", contact, "Test")).toBeNull();
+  expect(reminderDraftLink("telefoon", contact, "Test")).toBeNull();
+  expect(reminderDraftLink("mail", contact, "Test")).toMatch(/^mailto:studio/);
+  expect(reminderDraftLink("whatsapp", { ...contact, contact_whatsapp_ok: true }, "Test")).toMatch(/^https:\/\/wa.me\//);
 });

@@ -127,7 +127,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261211174705_rpc_grants.sql",
     "20261211184111_prospect_import.sql",
     "20261211193244_prospect_intake.sql",
-    "20261212090000_pipeline_stages.sql",
+    "20261212010447_pipeline_stages.sql",
     "20261212090100_pipeline_prospects.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);

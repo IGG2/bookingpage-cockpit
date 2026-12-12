@@ -36,6 +36,15 @@ test("betaling die via deal én project zichtbaar is, telt één keer", () => {
   expect(m.outstanding.cents).toBe(70000);
 });
 
+test("de directe dealkoppeling heeft voorrang bij een project van een andere deal", () => {
+  const direct = deal({ id: "rechtstreeks", currency: "SRD" });
+  const viaProject = deal({ id: "via-project", currency: "SRD" });
+  const pr = project({ deal_id: viaProject.id });
+  const payments = [payment({ deal_id: direct.id, project_id: pr.id, amount_cents: 30000, status: "ontvangen" })];
+  expect(dealMoney(direct, payments, [pr], null).received.cents).toBe(30000);
+  expect(dealMoney(viaProject, payments, [pr], null).received.cents).toBe(0);
+});
+
 test("openstaand saldo gebruikt alleen werkelijk ontvangen bedragen, niet verwachte", () => {
   const d = deal({ value_cents: 100000, currency: "SRD" });
   const m = dealMoney(d, [

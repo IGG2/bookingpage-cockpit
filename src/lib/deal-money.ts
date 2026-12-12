@@ -10,12 +10,12 @@ export type DealMoney = {
 };
 
 /**
- * Geld per deal: betalingen met deal_id of via het project van de deal, omgerekend naar de valuta van de deal.
+ * Een directe dealkoppeling heeft voorrang. Zonder directe koppeling telt de betaling via het project mee.
  * Openstaand saldo = dealwaarde − ontvangen (nooit negatief).
  */
 export function dealMoney(deal: Pick<Deal, "id" | "value_cents" | "currency">, payments: Payment[], projects: Pick<Project, "id" | "deal_id">[], usdToSrd: number | null): DealMoney {
   const projectIds = new Set(projects.filter((p) => p.deal_id === deal.id).map((p) => p.id));
-  const mine = payments.filter((p) => p.deal_id === deal.id || (p.project_id !== null && projectIds.has(p.project_id)));
+  const mine = payments.filter((p) => (p.deal_id != null ? p.deal_id === deal.id : p.project_id !== null && projectIds.has(p.project_id)));
   const cur: Currency = deal.currency;
   let received = 0, deposit = 0, expected = 0, unconverted = 0;
   for (const p of mine) {

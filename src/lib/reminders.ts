@@ -1,6 +1,8 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
+import { availableChannels, mailtoLink } from "./contact-plan";
 import { localDay, TZ } from "./today";
 import { SERVICE_LABELS, type BookingSystem, type Channel, type DealStage, type ServiceType, type Touchpoint } from "./types";
+import { whatsappLink } from "./whatsapp";
 
 /**
  * Wacht op reactie en herinneringen.
@@ -39,6 +41,17 @@ export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direc
 }
 
 export const reminderDue = (w: WaitState | null) => !!w && w.days >= REMINDER_AFTER_DAYS && !w.giveUp;
+
+/** Gebruik het eerdere contactkanaal en de actuele contactgegevens. */
+export function reminderDraftLink(channel: Channel, contact: Parameters<typeof availableChannels>[0], text: string): string | null {
+  if (channel === "whatsapp" && contact.contact_phone_e164 && availableChannels(contact).includes(channel)) {
+    return whatsappLink(contact.contact_phone_e164, text);
+  }
+  if (channel === "mail" && contact.contact_email) {
+    return mailtoLink(contact.contact_email, "Even terugkomen op mijn bericht", text);
+  }
+  return null;
+}
 
 /** Klaargezet herinneringsbericht, passend bij fase, dienst en segment. */
 export function reminderMessage(d: { contact_name: string; stage: DealStage; service: ServiceType | null; booking_system?: BookingSystem | null }, nth = 1) {

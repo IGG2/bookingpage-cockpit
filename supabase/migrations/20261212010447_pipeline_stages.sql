@@ -1,5 +1,5 @@
 -- Pipeline-dashboard (1/2): nieuwe fases, boekingssysteem-segment, aanbetalingen per deal en "dagen in fase".
--- Enumwaarden worden pas na commit bruikbaar; de herindeling en de fase-trigger staan daarom in 20261212090100.
+-- Enumwaarden zijn na de commit bruikbaar. De vervolgmigratie zorgt voor herindeling en de fase-trigger.
 
 alter type deal_stage add value if not exists 'prospect' before 'benaderd';
 alter type deal_stage add value if not exists 'demo' after 'gesprek';

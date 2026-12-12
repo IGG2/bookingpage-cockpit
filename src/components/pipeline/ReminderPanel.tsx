@@ -2,10 +2,8 @@
 import { useState, useTransition } from "react";
 import { logTouchpointAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
-import { mailtoLink } from "@/lib/contact-plan";
-import { REMINDER_NOTE, reminderDue, reminderMessage } from "@/lib/reminders";
-import { whatsappLink } from "@/lib/whatsapp";
-import type { Channel, DealStage } from "@/lib/types";
+import { REMINDER_NOTE, reminderDraftLink, reminderDue, reminderMessage } from "@/lib/reminders";
+import { CHANNEL_LABELS, type DealStage } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
 
@@ -29,9 +27,8 @@ export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, 
     );
   }
 
-  const channel: Channel = deal.contact_phone_e164 && (w.channel === "whatsapp" || !deal.contact_email) ? "whatsapp" : deal.contact_email ? "mail" : w.channel;
-  const link = channel === "whatsapp" && deal.contact_phone_e164 ? whatsappLink(deal.contact_phone_e164, text)
-    : channel === "mail" && deal.contact_email ? mailtoLink(deal.contact_email, "Even terugkomen op mijn bericht", text) : null;
+  const channel = w.channel;
+  const link = reminderDraftLink(channel, deal, text);
   const sent = () => start(async () => {
     await logTouchpointAction({ contactId: deal.contact_id, channel, direction: "uit", note: `${REMINDER_NOTE} (${w.reminders + 1})`, replied: false });
   });
@@ -44,8 +41,8 @@ export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, 
       </label>
       {link
         ? <a href={link} target={channel === "whatsapp" ? "_blank" : undefined} rel="noopener noreferrer" className="btn-primary block text-center">Concept openen in {channel === "whatsapp" ? "WhatsApp" : "e-mail"}</a>
-        : <p className="text-muted">Geen nummer of e-mail bekend: stuur de herinnering via {w.channel}.</p>}
-      <p className="text-muted">Opent alleen het concept. Je verstuurt zelf; leg het daarna hieronder vast.</p>
+        : <p className="text-muted">Laatste contact via {CHANNEL_LABELS[channel]}. Gebruik de tekst hierboven voor je opvolging.</p>}
+      {link && <p className="text-muted">Opent alleen het concept. Verstuur het bericht en leg het contactmoment daarna vast.</p>}
       <button type="button" className="btn-ghost w-full" disabled={pending} onClick={sent}>Verstuurd? Herinnering vastleggen</button>
     </div>
   );
