@@ -60,6 +60,14 @@ Network Secret in een aparte Claude-omgeving. Op de Pipeline-kaart kies je per p
 (WhatsApp, e-mail, bellen, Instagram of een eigen instructie) en bewaar je de aanpak. Openen en verzenden doe je zelf.
 Het contactmoment leg je apart vast. Zie [docs/prospect-intake.md](docs/prospect-intake.md) en
 [docs/claude-schedule-prospecting.md](docs/claude-schedule-prospecting.md).
+
+### OpenAI voor contactconcepten
+
+Stel in Vercel `OPENAI_WORKSPACE_ID` in op de Cockpit-werkruimte die de verbinding mag gebruiken.
+Cockpit gebruikt OpenAI via Vercel AI Gateway met het OIDC-projecttoken. Met `OPENAI_API_KEY`
+kan het ook via je eigen OpenAI-project. Controleer de verbinding in **Koppelingen → OpenAI**.
+Bij een WhatsApp- of e-mailconcept gebruikt OpenAI de bedrijfsnaam, dienst en opgeslagen aanpak.
+Je kiest zelf welk concept je gebruikt en verstuurt het via je gekozen kanaal.
 Gelijktijdigheid (intrekking/rotatie tijdens een intake, daglimiet) controleer je op een wegwerp-Postgres met
 `PGHOST=… PGPORT=… PGUSER=postgres scripts/intake-concurrency-check.sh`.
 

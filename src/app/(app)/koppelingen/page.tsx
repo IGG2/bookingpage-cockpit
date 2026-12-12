@@ -1,5 +1,9 @@
 import { getRepo } from "@/data";
 import { IntakeKeyAdmin } from "@/components/integrations/IntakeKeyAdmin";
+import { OpenAiConnection } from "@/components/integrations/OpenAiConnection";
+import { openAiEnabled } from "@/integrations/openai";
+import { isDemo } from "@/lib/env";
+import { getWorkspaceId } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -7,11 +11,11 @@ const ITEMS = [
   { id: "github", name: "GitHub", env: "GITHUB_TOKEN", what: "Laatste commit en open issues per project." },
   { id: "vercel", name: "Vercel", env: "VERCEL_TOKEN", what: "Deploymentstatus en preview-link per project." },
   { id: "chatwoot", name: "Chatwoot (WhatsApp, Instagram, Facebook, mail)", env: "CHATWOOT_TOKEN", what: "Alle berichten in één inbox — fase 2." },
-  { id: "ai", name: "AI (OpenAI of Claude)", env: "AI_API_KEY", what: "Samenvattingen, antwoordvoorstellen en dagbriefing — fase 2." },
 ];
 
 export default async function KoppelingenPage() {
   const keys = await (await getRepo()).listIntakeKeys();
+  const openAi = openAiEnabled(isDemo() ? null : await getWorkspaceId());
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Koppelingen</h1>
@@ -29,6 +33,7 @@ export default async function KoppelingenPage() {
             </div>
           );
         })}
+        <OpenAiConnection enabled={openAi} />
       </div>
       <IntakeKeyAdmin keys={keys} />
     </div>
