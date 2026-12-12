@@ -57,7 +57,27 @@ test("geeft geen providerfout of sleutel terug bij geweigerde toegang", async ()
   oidc.mockResolvedValue("fictief-projecttoken");
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("interne providerinformatie", { status: 401 }));
   expect(await openAiText("Antwoord kort.", "Verbindingstest", 24)).toEqual({
-    ok: false, error: "OpenAI heeft de toegang voor deze verbinding geweigerd.",
+    ok: false, error: "Vercel AI Gateway weigert de toegang (HTTP 401).",
+  });
+});
+
+test("benoemt de vereiste teamverificatie zonder een verificatielink terug te geven", async () => {
+  oidc.mockResolvedValue("fictief-projecttoken");
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+    error: { type: "customer_verification_required", message: "Verifieer via https://example.test/fictieve-privélink" },
+  }), { status: 403 }));
+  expect(await openAiText("Antwoord kort.", "Verbindingstest", 24)).toEqual({
+    ok: false, error: "Activeer Vercel AI Gateway met een geldige betaalmethode voor dit team.",
+  });
+});
+
+test("herkent een model buiten het gratis Vercel-aanbod", async () => {
+  oidc.mockResolvedValue("fictief-projecttoken");
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+    error: { message: "This model is not available on the free tier." },
+  }), { status: 403 }));
+  expect(await openAiText("Antwoord kort.", "Verbindingstest", 24)).toEqual({
+    ok: false, error: "Dit OpenAI-model is niet beschikbaar met het gratis tegoed van dit Vercel-team.",
   });
 });
 
