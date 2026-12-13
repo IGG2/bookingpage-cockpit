@@ -25,7 +25,7 @@ export async function quickAddLead(repo: Repo, input: QuickAddLead, now = new Da
   const v = QuickAddLeadInput.parse(input);
   const same = await findContactByPhone(repo, v.phone);
   if (same) throw new DuplicateContactError(same.name);
-  const c = await repo.insert("contacts", { name: v.name, phone: v.phone, source_channel: v.channel });
+  const c = await repo.insert("contacts", { name: v.name, phone: v.phone, source_channel: v.channel, booking_system: v.activeSystems ? "heeft" : null });
   const d = await repo.insert("deals", { contact_id: c.id, stage: "nieuw", next_action: "Eerste bericht sturen", next_action_date: localDay(now) });
   return { dealId: d.id, contactId: c.id };
 }
