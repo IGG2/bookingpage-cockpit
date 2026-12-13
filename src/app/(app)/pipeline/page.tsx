@@ -14,21 +14,24 @@ import { CHANNEL_LABELS, CHANNELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type Filters = { kanaal?: string; branche?: string; prio?: string; vandaag?: string; tab?: string; systeem?: string; kaart?: string };
-const KEYS = ["kanaal", "branche", "prio", "vandaag", "tab", "systeem"] as const;
+type Filters = { pipeline?: string; kanaal?: string; branche?: string; prio?: string; vandaag?: string; tab?: string; systeem?: string; kaart?: string };
+const KEYS = ["pipeline", "kanaal", "branche", "prio", "vandaag", "tab", "systeem"] as const;
 
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<Filters> }) {
   const filters = await searchParams;
   const { kanaal, branche, prio, vandaag } = filters;
+  const activeSystems = filters.pipeline === "active-booking-systems";
   const tab: BoardTab = (BOARD_TABS as readonly string[]).includes(filters.tab ?? "") ? (filters.tab as BoardTab) : "bord";
-  const segment: Segment = (SEGMENTS as readonly string[]).includes(filters.systeem ?? "") ? (filters.systeem as Segment) : "alle";
+  const segment: Segment = activeSystems ? "heeft" : (SEGMENTS as readonly string[]).includes(filters.systeem ?? "") ? (filters.systeem as Segment) : "alle";
   const data = await getDashboardData(await getRepo());
   const contacts = new Map(data.contacts.map((c) => [c.id, c]));
-  const industries = [...new Set(data.contacts.map((c) => c.industry).filter(Boolean))] as string[];
-  const today = pipelineToday(data.deals, new Date());
+  const pipelineDeals = activeSystems ? data.deals.filter((d) => inSegment(d, "heeft")) : data.deals;
+  const pipelineContacts = activeSystems ? data.contacts.filter((c) => c.booking_system === "heeft") : data.contacts;
+  const industries = [...new Set(pipelineContacts.map((c) => c.industry).filter(Boolean))] as string[];
+  const today = pipelineToday(pipelineDeals, new Date());
   const todayIds = new Set((vandaag === "gewonnen" ? today.won : today.added).map((d) => d.id));
-  const priorities = PROSPECT_PRIORITIES.filter((p) => data.contacts.some((c) => c.priority === p));
-  const deals = data.deals.filter((d) => {
+  const priorities = PROSPECT_PRIORITIES.filter((p) => pipelineContacts.some((c) => c.priority === p));
+  const deals = pipelineDeals.filter((d) => {
     const c = contacts.get(d.contact_id);
     return (!kanaal || c?.source_channel === kanaal) && (!branche || c?.industry === branche)
       && (!prio || c?.priority === prio) && (!vandaag || todayIds.has(d.id));
@@ -72,10 +75,14 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <header className="flex items-end justify-between gap-3">
-        <h1 className="large-title">Pipeline</h1>
-        <QuickAddLead />
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="large-title">{activeSystems ? "active booking systems" : "Pipeline"}</h1>
+        <QuickAddLead activeSystems={activeSystems} />
       </header>
+      <nav className="segmented" aria-label="Pipelines">
+        <Link className="segment" href="/pipeline" aria-current={!activeSystems ? "page" : undefined}>Alle bedrijven</Link>
+        <Link className="segment" href="/pipeline?pipeline=active-booking-systems" aria-current={activeSystems ? "page" : undefined}>active booking systems</Link>
+      </nav>
       <section className="-mt-3 flex flex-wrap gap-2" aria-label="Vandaag in de pipeline">
         <Link href={href("vandaag", vandaag === "nieuw" ? undefined : "nieuw")} className={pill(vandaag === "nieuw")} data-testid="vandaag-toegevoegd">
           Vandaag toegevoegd: {today.added.length}
@@ -84,10 +91,10 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           Vandaag gewonnen: {today.won.length}
         </Link>
       </section>
-      <ProspectImport />
-      {data.deals.length === 0 ? (
+      {!activeSystems && <ProspectImport />}
+      {pipelineDeals.length === 0 ? (
         <EmptyState title="Nog geen leads">
-          <QuickAddLead label="Eerste lead toevoegen" />
+          <QuickAddLead label="Eerste lead toevoegen" activeSystems={activeSystems} />
         </EmptyState>
       ) : (
         <>
@@ -103,7 +110,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
               <Link key={i} href={href("branche", branche === i ? undefined : i)} className={pill(branche === i)}>{i}</Link>
             ))}
           </div>
-          <PipelineOverview deals={segmented} allDeals={deals} rates={data.rates} tab={tab} segment={segment} href={go} />
+          <PipelineOverview deals={segmented} allDeals={deals} rates={data.rates} tab={tab} segment={segment} showSegments={!activeSystems} href={go} />
           {tab === "bord"
             ? <Kanban deals={segmented} today={localDay(new Date())} />
             : <DealGrid deals={shown} today={localDay(new Date())} tab={tab} />}

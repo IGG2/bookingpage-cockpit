@@ -6,7 +6,7 @@ const cents = z.number().int().nonnegative();
 const text = z.string().trim().min(1, "Verplicht");
 const opt = z.string().trim().optional().transform((v) => (v ? v : null));
 
-export const QuickAddLeadInput = z.object({ name: text, phone: opt, channel: z.enum(CHANNELS) });
+export const QuickAddLeadInput = z.object({ name: text, phone: opt, channel: z.enum(CHANNELS), activeSystems: z.boolean().optional() });
 export const TouchpointInput = z.object({
   contactId: text, channel: z.enum(CHANNELS), direction: z.enum(["in", "uit"]), note: opt,
   replied: z.boolean().optional(), nextActionDate: day.optional(),

@@ -9,8 +9,8 @@ type D = DashboardData["deals"][number];
 const toBoard = (d: D) => ({ stage: d.stage, wait: d.wait, outstanding_cents: d.money.outstanding.cents, received_cents: d.money.received.cents, contact_booking_system: d.contact_booking_system });
 
 /** Kerncijfers, conversiebalk, segmentschakelaar en tabs (met kleur en aantal) boven het bord. */
-export function PipelineOverview({ deals, allDeals, rates, tab, segment, href }: {
-  deals: D[]; allDeals: D[]; rates: DashboardData["rates"]; tab: BoardTab; segment: Segment;
+export function PipelineOverview({ deals, allDeals, rates, tab, segment, showSegments, href }: {
+  deals: D[]; allDeals: D[]; rates: DashboardData["rates"]; tab: BoardTab; segment: Segment; showSegments: boolean;
   href: (patch: { tab?: BoardTab; systeem?: Segment }) => string;
 }) {
   const rate = latestRate(rates, new Date());
@@ -59,7 +59,7 @@ export function PipelineOverview({ deals, allDeals, rates, tab, segment, href }:
         </section>
       )}
 
-      <nav className="segmented" aria-label="Segment boekingssysteem">
+      {showSegments && <nav className="segmented" aria-label="Segment boekingssysteem">
         {SEGMENTS.map((s) => (
           <Link key={s} href={href({ systeem: s === "alle" ? undefined : s })} data-testid={`segment-${s}`}
             aria-current={segment === s ? "page" : undefined}
@@ -67,7 +67,7 @@ export function PipelineOverview({ deals, allDeals, rates, tab, segment, href }:
             {SEGMENT_LABELS[s]} <span className="text-muted tabular-nums">{s === "alle" ? allDeals.length : allDeals.filter((d) => (s === "onbekend" ? d.contact_booking_system === null : d.contact_booking_system === s)).length}</span>
           </Link>
         ))}
-      </nav>
+      </nav>}
 
       <nav className="segmented w-full md:w-auto" role="tablist" aria-label="Pipeline-weergave">
         {BOARD_TABS.map((t) => (

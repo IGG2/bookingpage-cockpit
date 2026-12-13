@@ -4,7 +4,7 @@ import { quickAddLeadAction } from "@/data/actions";
 import { CHANNEL_LABELS, CHANNELS, type Channel } from "@/lib/types";
 
 /** Lead in ≤ 15 s: naam (verplicht), telefoon, kanaal. */
-export function QuickAddLead({ label = "Lead toevoegen" }: { label?: string }) {
+export function QuickAddLead({ label = "Lead toevoegen", activeSystems = false }: { label?: string; activeSystems?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -13,7 +13,7 @@ export function QuickAddLead({ label = "Lead toevoegen" }: { label?: string }) {
     setError("");
     start(async () => {
       try {
-        const r = await quickAddLeadAction({ name: String(fd.get("name") ?? ""), phone: String(fd.get("phone") ?? ""), channel: fd.get("channel") as Channel });
+        const r = await quickAddLeadAction({ name: String(fd.get("name") ?? ""), phone: String(fd.get("phone") ?? ""), channel: fd.get("channel") as Channel, activeSystems });
         if ("duplicate" in r) return setError(`Dit nummer hoort al bij ${r.duplicate}. Zoek die kaart in de pipeline.`);
         setOpen(false);
       } catch {

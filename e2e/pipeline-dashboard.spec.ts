@@ -98,3 +98,22 @@ test("segment: filter op boekingssysteem en andere pitch; segment instellen per 
   await expect(page.locator("article", { hasText: "Lux Lashes" })).toBeVisible();
   await expect(page.locator("article", { hasText: "Studio Bloom" })).toHaveCount(0);
 });
+
+test("active booking systems heeft een eigen bord, fasetabs en invoer", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline");
+  await page.getByRole("link", { name: "active booking systems", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "active booking systems" })).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(card(page, "Studio Bloom")).toBeVisible();
+  await page.getByTestId("tab-prospect").click();
+  await expect(page).toHaveURL(/pipeline=active-booking-systems/);
+  await expect(card(page, "Studio Bloom")).toBeVisible();
+  await page.getByRole("button", { name: "Lead toevoegen" }).click();
+  await page.getByRole("textbox", { name: "Naam", exact: true }).fill("Testsalon eigen systeem");
+  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await page.getByTestId("tab-nieuw").click();
+  await expect(card(page, "Testsalon eigen systeem")).toBeVisible();
+  await page.reload();
+  await expect(card(page, "Testsalon eigen systeem")).toBeVisible();
+});
