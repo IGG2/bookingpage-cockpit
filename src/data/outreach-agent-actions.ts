@@ -6,13 +6,14 @@ import { getRepo } from "@/data";
 import { isDemo } from "@/lib/env";
 import { createServerSupabase, getWorkspaceId } from "@/lib/supabase/server";
 import { agentConfig, providerConfigured } from "@/integrations/whatsapp";
+import { canPitchBooking } from "@/lib/booking-pitch";
 import { localDay } from "@/lib/today";
 
 export type AgentFeedback = { message: string; error?: boolean };
 
 export async function enrollOutreach(_: AgentFeedback, form: FormData): Promise<AgentFeedback> {
-  const parsed = z.object({ dealId: z.uuid(), consent: z.string().trim().min(5).max(500), date: z.iso.date() }).safeParse({
-    dealId: form.get("deal"), date: form.get("date"), consent: form.get("consent"),
+  const parsed = z.object({ dealId: z.uuid(), consent: z.string().trim().min(5).max(500), date: z.iso.date(), purpose: z.enum(["followup","booking_pitch"]).default("followup") }).safeParse({
+    dealId: form.get("deal"), date: form.get("date"), consent: form.get("consent"), purpose: form.get("purpose") ?? undefined,
   });
   if (!parsed.success || form.get("permission") !== "on") return { message: "Kies een lead en leg diens toestemming voor WhatsApp-opvolging vast.", error: true };
   if (parsed.data.date < localDay(new Date())) return { message: "Kies vandaag of een latere startdatum.", error: true };
@@ -26,16 +27,21 @@ export async function enrollOutreach(_: AgentFeedback, form: FormData): Promise<
     return { message: "Kies een open deal met een beschikbaar WhatsApp-nummer en WhatsApp als contactkanaal.", error: true };
   }
 
+  if (parsed.data.purpose === "booking_pitch") {
+    const contacted = (await repo.list("touchpoints")).some((t) => t.contact_id === contact.id && t.direction === "uit");
+    if (!canPitchBooking(d, contact, contacted)) return { message: "Kies een geschikte prospect voor een eerste boekingssysteempitch.", error: true };
+  }
+
   const sb = await createServerSupabase();
   const stop = await sb.from("outreach_optouts").select("phone").eq("workspace_id",workspace).eq("phone",phone).maybeSingle();
   if (stop.error || stop.data) return { message: stop.data ? "Dit nummer heeft zich afgemeld." : "De afmeldstatus kon niet worden gecontroleerd.", error: true };
   const { error } = await sb.from("outreach_enrollments").upsert({
     workspace_id: workspace, deal_id: d.id, contact_id: contact.id, phone, starts_on: parsed.data.date,
-    consent: parsed.data.consent, enrolled_at: new Date().toISOString(), paused: false,
+    consent: parsed.data.consent, purpose: parsed.data.purpose, enrolled_at: new Date().toISOString(), paused: false,
   }, { onConflict: "workspace_id,contact_id" });
   if (error) return { message: "Opslaan mislukt. Probeer het opnieuw.", error: true };
   revalidatePath("/outreach/agent");
-  return { message: "Opvolging ingepland." };
+  return { message: parsed.data.purpose === "booking_pitch" ? "Boekingssysteempitch ingepland." : "Opvolging ingepland." };
 }
 
 export async function pauseOutreach(form: FormData) {

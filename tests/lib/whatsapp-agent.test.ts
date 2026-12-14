@@ -4,7 +4,7 @@ import { sendFollowup, validSignature, type AgentConfig } from "@/integrations/w
 
 const config: AgentConfig = {
   workspace:"demo", key:"fictief", number:"1234", token:"fictief", appSecret:"fictief",
-  verifyToken:"verify", version:"v24.0", language:"nl", warm:"warm_nl", cold:"cold_nl",
+  verifyToken:"verify", version:"v24.0", language:"nl", warm:"warm_nl", cold:"cold_nl", booking:"booking_pitch_nl",
 };
 
 test("stuurt de juiste template en geeft de Meta-bevestiging door", async () => {
@@ -27,4 +27,16 @@ test("webhooks accepteren alleen de verwachte handtekening over de oorspronkelij
   expect(validSignature(raw,signature,config.appSecret!)).toBe(true);
   expect(validSignature(raw + " ",signature,config.appSecret!)).toBe(false);
   expect(validSignature(raw,"",config.appSecret!)).toBe(false);
+});
+
+test("eerste boekingssysteempitch bevat twee bestaande demo-URL’s voor de branche", async () => {
+  const send = vi.fn<typeof fetch>(async () => Response.json({ messages: [{ id: "fake-booking" }] }));
+  await sendFollowup(config, {
+    phone: "+5977651234", company: "Fictieve barber", segment: "cold", purpose: "booking_pitch", industry: "Barbershop",
+  }, send);
+  const body = JSON.parse(String(send.mock.calls[0][1]?.body));
+  expect(body.template.name).toBe("booking_pitch_nl");
+  expect(body.template.components[0].parameters.map((p: {text: string}) => p.text)).toEqual([
+    "Fictieve barber", "https://modo-b-barbershop-demo.vercel.app/", "https://el-creations-demo.vercel.app/",
+  ]);
 });

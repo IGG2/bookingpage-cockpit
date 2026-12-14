@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { bookingDemos } from "@/lib/booking-demos";
 import { isDemo } from "@/lib/env";
 
 export function agentConfig() {
@@ -17,13 +18,14 @@ export function agentConfig() {
     language: process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "nl",
     warm: process.env.WHATSAPP_WARM_TEMPLATE,
     cold: process.env.WHATSAPP_COLD_TEMPLATE,
+    booking: process.env.WHATSAPP_BOOKING_PITCH_TEMPLATE,
   };
 }
 
 export type AgentConfig = NonNullable<ReturnType<typeof agentConfig>>;
 export function providerConfigured(config: AgentConfig | null) {
   return !!(config?.number && /^\d+$/.test(config.number) && config.token && config.appSecret && config.verifyToken &&
-    /^v\d+\.\d+$/.test(config.version) && config.warm && config.cold);
+    /^v\d+\.\d+$/.test(config.version) && config.booking);
 }
 
 export function sameSecret(actual: string, expected: string) {
@@ -49,12 +51,15 @@ export function workerRpc(config: AgentConfig) {
 
 type Result = { status: "accepted"; id: string } | { status: "failed" | "unknown"; id: null };
 
-/** Templates contain one body variable (company name), and a static opt-out instruction. */
+/** The booking pitch includes two demo URLs in addition to the company name. */
 export async function sendFollowup(
-  config: AgentConfig, entry: { phone: string; company: string; segment: "warm" | "cold" }, send = fetch,
+  config: AgentConfig, entry: { phone: string; company: string; segment: "warm" | "cold"; purpose?: "booking_pitch" | "followup"; industry?: string | null }, send = fetch,
 ): Promise<Result> {
-  const template = config[entry.segment];
+  const pitch = entry.purpose === "booking_pitch";
+  const template = pitch ? config.booking : config[entry.segment];
   if (!template || !providerConfigured(config)) return { status: "failed", id: null };
+  const variables = [entry.company.replace(/\s+/g, " ").trim().slice(0, 120)];
+  if (pitch) variables.push(...bookingDemos(entry.industry).map((demo) => demo.url));
   try {
     const response = await send(`https://graph.facebook.com/${config.version}/${config.number}/messages`, {
       method: "POST",
@@ -63,7 +68,7 @@ export async function sendFollowup(
         messaging_product: "whatsapp", to: entry.phone.replace(/^\+/, ""), type: "template",
         template: {
           name: template, language: { code: config.language },
-          components: [{ type: "body", parameters: [{ type: "text", text: entry.company.replace(/\s+/g, " ").trim().slice(0, 120) }] }],
+          components: [{ type: "body", parameters: variables.map((text) => ({ type: "text", text })) }],
         },
       }),
       signal: AbortSignal.timeout(4_000), redirect: "error", cache: "no-store",
