@@ -1,12 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { gate } from "@/lib/auth-gate";
+import { gate, hasOwnAuth } from "@/lib/auth-gate";
 
 export async function middleware(req: NextRequest) {
   const demo = process.env.COCKPIT_DEMO === "1";
   let res = NextResponse.next({ request: req });
   let hasUser = false;
-  if (!demo && req.nextUrl.pathname !== "/api/prospect-intake") {
+  if (!demo && !hasOwnAuth(req.nextUrl.pathname)) {
     const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
       cookies: {
         getAll: () => req.cookies.getAll(),
