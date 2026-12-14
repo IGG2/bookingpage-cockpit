@@ -8,7 +8,7 @@ import { WEBSITE_CASES } from "@/lib/intake";
 const TABLES = [
   "workspaces", "workspace_members", "contacts", "deals", "touchpoints", "projects",
   "payments", "subscriptions", "fx_rates", "goals", "routine_checks", "notes",
-  "tasks",
+  "tasks", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
 ];
 let db: PGlite;
 
@@ -130,6 +130,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261212010447_pipeline_stages.sql",
     "20261212010919_pipeline_prospects.sql",
     "20261212171139_werkbaar_maandag.sql",
+    "20261214132238_outreach_agent.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -692,4 +693,43 @@ test("intake-run: leden lezen alleen eigen runs; anon en leden schrijven niet; s
   } finally {
     await db.exec("reset role");
   }
+});
+
+test("WhatsApp-opvolging claimt één bericht, logt acceptatie en stopt bij reactie of afmelding", async () => {
+  const w = "a7770000-0000-0000-0000-000000000001";
+  const c = "a7770000-0000-0000-0000-000000000002";
+  const d = "a7770000-0000-0000-0000-000000000003";
+  const key = "a".repeat(64);
+  const phone = "+5977651234";
+  await db.exec(`
+    reset role;
+    insert into workspaces(id,name) values('${w}','Fictieve agentsalon');
+    insert into contacts(id,workspace_id,name,phone) values('${c}','${w}','Testsalon','${phone}');
+    insert into deals(id,workspace_id,contact_id,stage) values('${d}','${w}','${c}','gesprek');
+    insert into outreach_enrollments(workspace_id,contact_id,deal_id,phone,consent,starts_on,enrolled_at)
+    values('${w}','${c}','${d}','${phone}','Fictieve WhatsApp-opt-in',current_date-2,now()-interval '1 day');
+    insert into private.outreach_keys(workspace_id,secret_hash) values('${w}',sha256(convert_to('${key}','UTF8')));
+    set role anon;
+  `);
+  const claim = () => db.query<{ id: string; segment: string }>("select * from outreach_claim($1,$2,true,true)",[w,key]);
+  try {
+    await expect(db.query("select * from outreach_claim($1,$2,true,true)",[w,"b".repeat(64)])).rejects.toThrow(/Ongeldige agentsleutel/);
+    expect((await claim()).rows).toEqual([]);
+    await db.exec(`reset role; insert into outreach_agent_settings values('${w}',true); set role anon;`);
+    const [entry] = (await claim()).rows;
+    expect(entry.segment).toBe("warm");
+    expect((await claim()).rows).toEqual([]);
+    const recipient = await db.query("select * from outreach_recipient($1,$2,$3)",[w,key,entry.id]);
+    expect(recipient.rows).toEqual([{ phone, company: "Testsalon" }]);
+    await db.query("select outreach_finish($1,$2,$3,'accepted','test-meta-id')",[w,key,entry.id]);
+    await db.query("select outreach_webhook($1,$2,'test-meta-id','delivered',null,now(),false)",[w,key]);
+    await db.query("select outreach_webhook($1,$2,'test-incoming','incoming',$3,now(),true)",[w,key,phone]);
+    await db.query("select outreach_webhook($1,$2,'test-incoming','incoming',$3,now(),true)",[w,key,phone]);
+    expect((await claim()).rows).toEqual([]);
+  } finally {
+    await db.exec("reset role;");
+  }
+  expect((await db.query("select direction::text from touchpoints where workspace_id=$1 order by direction",[w])).rows).toEqual([{direction:"in"},{direction:"uit"}]);
+  expect((await db.query("select status from outreach_deliveries where workspace_id=$1",[w])).rows).toEqual([{status:"delivered"}]);
+  expect((await db.query("select phone from outreach_optouts where workspace_id=$1",[w])).rows).toEqual([{phone}]);
 });

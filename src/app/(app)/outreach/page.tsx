@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
 import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
@@ -29,7 +30,10 @@ export default async function OutreachPage() {
     <div className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="large-title">Outreach</h1>
-        <LogTouchpoint targets={targets} />
+        <div className="flex flex-wrap gap-2">
+          <Link href="/outreach/agent" className="btn-ghost">AI-opvolgagent</Link>
+          <LogTouchpoint targets={targets} />
+        </div>
       </header>
       {data.contacts.length === 0 ? (
         <EmptyState title="Nog geen contacten. Voeg eerst een lead toe in de Pipeline." />
