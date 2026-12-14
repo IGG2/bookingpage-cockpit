@@ -1,13 +1,17 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import type { OutreachPurpose } from "@/lib/booking-pitch";
 import { draftOutreachAction } from "@/data/openai-actions";
 import { enrollOutreach } from "@/data/outreach-agent-actions";
 
-export function EnrollLead({ leads, today }: { leads: { id: string; name: string; warm: boolean }[]; today: string }) {
+export function EnrollLead({ leads, today, purpose }: {
+  leads: { id: string; name: string; warm: boolean }[]; today: string; purpose: OutreachPurpose;
+}) {
   const [state, action, pending] = useActionState(enrollOutreach, { message: "" });
   return (
     <form action={action} className="space-y-3 text-sm">
+      <input type="hidden" name="purpose" value={purpose} />
       <label className="block">Lead
         <select name="deal" required className="input mt-1" defaultValue="">
           <option value="" disabled>Kies een lead</option>
@@ -24,13 +28,13 @@ export function EnrollLead({ leads, today }: { leads: { id: string; name: string
         <input type="checkbox" name="permission" className="mt-1" required />
         De lead wil via WhatsApp berichten van Bookingpage.sr over onze diensten ontvangen.
       </label>
-      <button className="btn-primary" disabled={pending || leads.length === 0}>Opvolging inplannen</button>
+      <button className="btn-primary" disabled={pending || leads.length === 0}>{purpose === "booking_pitch" ? "Pitch inplannen" : "Opvolging inplannen"}</button>
       {state.message && <p role={state.error ? "alert" : "status"} className={state.error ? "text-danger" : "text-muted"}>{state.message}</p>}
     </form>
   );
 }
 
-export function AgentDraft({ dealId, initial, phone }: { dealId: string; initial: string; phone: string }) {
+export function AgentDraft({ dealId, initial, phone, ai = true }: { dealId: string; initial: string; phone: string; ai?: boolean }) {
   const [body, setBody] = useState(initial);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -53,7 +57,7 @@ export function AgentDraft({ dealId, initial, phone }: { dealId: string; initial
       <summary className="cursor-pointer text-accent">WhatsApp-concept bekijken</summary>
       <textarea aria-label="WhatsApp-concept" className="input my-2" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={1000} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn-ghost" type="button" disabled={pending} onClick={draft}>{pending ? "Concept maken…" : "Concept maken met AI"}</button>
+        {ai && <button className="btn-ghost" type="button" disabled={pending} onClick={draft}>{pending ? "Concept maken…" : "Concept maken met AI"}</button>}
         <a className="btn-ghost" href={`https://wa.me/${phone.replace(/^\+/, "")}?text=${encodeURIComponent(body.trim())}`} target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>
       </div>
       <p className="text-xs text-muted mt-1">Leg een handmatig verstuurd bericht vast bij Contactmomenten.</p>

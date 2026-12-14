@@ -131,6 +131,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261212010919_pipeline_prospects.sql",
     "20261212171139_werkbaar_maandag.sql",
     "20261214132238_outreach_agent.sql",
+    "20261214133729_booking_pitch.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -732,4 +733,44 @@ test("WhatsApp-opvolging claimt één bericht, logt acceptatie en stopt bij reac
   expect((await db.query("select direction::text from touchpoints where workspace_id=$1 order by direction",[w])).rows).toEqual([{direction:"in"},{direction:"uit"}]);
   expect((await db.query("select status from outreach_deliveries where workspace_id=$1",[w])).rows).toEqual([{status:"delivered"}]);
   expect((await db.query("select phone from outreach_optouts where workspace_id=$1",[w])).rows).toEqual([{phone}]);
+});
+
+test("boekingssysteempitches gaan voor en delen de daglimiet met opvolging", async () => {
+  const w = "b7770000-0000-0000-0000-000000000001";
+  const key = "c".repeat(64);
+  await db.exec(`
+    reset role;
+    insert into workspaces(id,name) values('${w}','Fictieve boekingssysteempitches');
+    insert into private.outreach_keys(workspace_id,secret_hash) values('${w}',sha256(convert_to('${key}','UTF8')));
+    insert into outreach_agent_settings values('${w}',true);
+    with n as (select g, gen_random_uuid() as contact from generate_series(1,13) g),
+    c as (insert into contacts(id,workspace_id,name,phone,booking_system)
+      select contact,'${w}','Fictieve prospect '||g,'+5977651'||lpad(g::text,3,'0'),case when g=13 then 'heeft' end
+      from n returning id,name,phone),
+    d as (insert into deals(workspace_id,contact_id,stage,service)
+      select '${w}',id,case when name like '% 12' then 'demo'::deal_stage else 'nieuw'::deal_stage end,'booking' from c returning id,contact_id)
+    insert into outreach_enrollments(workspace_id,contact_id,deal_id,phone,consent,starts_on,purpose)
+    select '${w}',c.id,d.id,c.phone,'Fictieve toestemming', current_date - 1,case when c.name like '% 12' then 'followup' else 'booking_pitch' end
+    from c join d on d.contact_id=c.id;
+    set role anon;
+  `);
+  const claim = () => db.query<{id:string;purpose:string}>("select * from outreach_claim_bookings($1,$2,true,true,true)",[w,key]);
+  try {
+    const batch = (await claim()).rows;
+    expect(batch).toHaveLength(10);
+    expect(batch.every((m) => m.purpose==="booking_pitch")).toBe(true);
+    expect((await claim()).rows).toHaveLength(0);
+    const [message] = batch;
+    const target = await db.query<{ phone: string; company: string }>("select * from outreach_pitch_recipient($1,$2,$3)",[w,key,message.id]);
+    expect(target.rows).toHaveLength(1);
+    expect(target.rows[0].company).not.toBe("Fictieve prospect 13");
+    await db.query("select outreach_finish($1,$2,$3,'accepted','fictief-pitch')",[w,key,message.id]);
+    await db.query("select outreach_finish($1,$2,$3,'accepted','fictief-pitch')",[w,key,message.id]);
+    expect((await db.query("select * from outreach_pitch_recipient($1,$2,$3)",[w,key,message.id])).rows).toEqual([]);
+    await db.query("select outreach_webhook($1,$2,'fake-pitch-stop','incoming',$3,now(),true)",[w,key,target.rows[0].phone]);
+  } finally {
+    await db.exec("reset role;");
+  }
+  expect((await db.query("select stage::text from deals where workspace_id=$1 and stage='benaderd'",[w])).rows).toEqual([{stage:"benaderd"}]);
+  expect((await db.query("select count(*)::int as n from touchpoints where workspace_id=$1 and direction='uit'",[w])).rows).toEqual([{n:1}]);
 });
