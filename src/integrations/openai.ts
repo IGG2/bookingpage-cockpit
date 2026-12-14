@@ -13,6 +13,8 @@ const responseSchema = z.object({
     content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
   })),
 });
+const errorFields = z.object({ code: z.string().nullish(), type: z.string().nullish(), message: z.string().optional() });
+const errorSchema = errorFields.extend({ error: errorFields.optional() });
 
 export function openAiEnabled(workspaceId: string | null) {
   return workspaceId !== null && workspaceId === process.env.OPENAI_WORKSPACE_ID;
@@ -21,19 +23,36 @@ export function openAiEnabled(workspaceId: string | null) {
 async function connection() {
   const directKey = process.env.OPENAI_API_KEY?.trim();
   if (directKey) {
-    return { token: directKey, url: "https://api.openai.com/v1/responses", model };
+    return { token: directKey, url: "https://api.openai.com/v1/responses", model, service: "OpenAI" };
   }
 
   try {
     const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
     const token = gatewayKey || await getVercelOidcToken();
     if (token) {
-      return { token, url: "https://ai-gateway.vercel.sh/v1/responses", model: `openai/${model}` };
+      return { token, url: "https://ai-gateway.vercel.sh/v1/responses", model: `openai/${model}`, service: "Vercel AI Gateway" };
     }
   } catch {
     // Buiten Vercel is er zonder sleutel geen projecttoken.
   }
   return null;
+}
+
+async function explainAccessError(response: Response, service: string) {
+  const parsed = errorSchema.safeParse(await response.json().catch(() => null));
+  const detail = parsed.data?.error ?? parsed.data;
+  if (service === "Vercel AI Gateway" && response.status === 403) {
+    if (detail?.type === "customer_verification_required" || detail?.code === "customer_verification_required") {
+      return "Activeer Vercel AI Gateway met een geldige betaalmethode voor dit team.";
+    }
+    if (/\bfree[- ]tier\b/i.test(detail?.message ?? "")) {
+      return "Dit OpenAI-model is niet beschikbaar met het gratis tegoed van dit Vercel-team.";
+    }
+    if (/\b(?:allowlist|team restrictions?|not allowed (?:by|for) your team)\b/i.test(detail?.message ?? "")) {
+      return "Een model- of providerinstelling van het Vercel-team blokkeert deze aanvraag.";
+    }
+  }
+  return `${service} weigert de toegang (HTTP ${response.status}).`;
 }
 
 export async function openAiText(instructions: string, input: string, maxOutputTokens: number): Promise<OpenAiResult> {
@@ -50,7 +69,7 @@ export async function openAiText(instructions: string, input: string, maxOutputT
       redirect: "error",
     });
     if (response.status === 401 || response.status === 403) {
-      return { ok: false, error: "OpenAI heeft de toegang voor deze verbinding geweigerd." };
+      return { ok: false, error: await explainAccessError(response, provider.service) };
     }
     if (response.status === 402 || response.status === 429) {
       return { ok: false, error: "Controleer het tegoed of de gebruikslimiet van de OpenAI-verbinding." };
