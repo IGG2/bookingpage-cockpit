@@ -1,3 +1,5 @@
+import type { SalesOutcome } from "./sales";
+
 export const CURRENCIES = ["SRD", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
@@ -57,12 +59,17 @@ export type Deal = {
   stage_changed_at: string;
   /** true = ingangsdatum onbekend (historische fase of direct in een latere fase aangemaakt): benadering. */
   stage_since_estimated: boolean;
+  demo_url?: string | null;
+  demo_booked_on?: string | null;
+  demo_sent_on?: string | null;
+  quote_url?: string | null;
 };
 export type Touchpoint = {
   id: string; contact_id: string; channel: Channel; direction: "in" | "uit"; note: string | null;
   replied: boolean; at: string;
   /** Deal waarvoor het contactmoment is vastgelegd en de eenmalige referentie van de client (idempotent). */
   deal_id: string | null; client_ref: string | null;
+  sales_outcome?: SalesOutcome | null;
 };
 export const SOURCE_PROBLEMS = ["niet_bereikbaar", "toegang_geweigerd", "geen_resultaten", "verouderd", "anders"] as const;
 export type SourceProblem = (typeof SOURCE_PROBLEMS)[number];
@@ -78,6 +85,7 @@ export type IntakeRun = {
 };
 export type Project = {
   id: string; deal_id: string | null; name: string; type: ServiceType | null; stage: ProjectStage;
+  intake_materials?: string | null;
   deadline: string | null; github_repo: string | null; vercel_project: string | null; live_url: string | null;
   created_at: string;
 };

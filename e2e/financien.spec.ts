@@ -19,6 +19,7 @@ test("gemengde valuta zonder koers → melding, daarna één totaal", async ({ p
   await expect(page.getByText("Stel een wisselkoers in")).toBeVisible();
   await expect(tile).toContainText("USD 100,00");
   await expect(tile).toContainText("SRD 500,00");
+  await page.getByText("Wisselkoers instellen", { exact: true }).click();
   await page.getByLabel("Koers USD → SRD").fill("36");
   await page.getByRole("button", { name: "Koers opslaan" }).click();
   await expect(tile).toContainText("SRD 4.100,00");

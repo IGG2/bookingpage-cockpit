@@ -68,10 +68,17 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
     repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(),
   ]);
   const byId = new Map(contacts.map((c) => [c.id, c]));
+  const last = new Map<string, (typeof touchpoints)[number]>();
   const lastOut = new Map<string, string>();
-  for (const t of touchpoints) if (t.direction === "uit" && (!lastOut.has(t.contact_id) || t.at > lastOut.get(t.contact_id)!)) lastOut.set(t.contact_id, t.at);
   const touchesBy = new Map<string, typeof touchpoints>();
-  for (const t of touchpoints) touchesBy.set(t.contact_id, [...(touchesBy.get(t.contact_id) ?? []), t]);
+  for (const t of touchpoints) {
+    const previous = last.get(t.contact_id);
+    if (!previous || Date.parse(t.at) > Date.parse(previous.at)) last.set(t.contact_id, t);
+    if (t.direction === "uit" && (!lastOut.has(t.contact_id) || t.at > lastOut.get(t.contact_id)!)) lastOut.set(t.contact_id, t.at);
+    const history = touchesBy.get(t.contact_id) ?? [];
+    history.push(t);
+    touchesBy.set(t.contact_id, history);
+  }
   const rate = latestRate(rates, now);
   return {
     contacts,
@@ -87,6 +94,7 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
         contact_origin: c?.origin ?? null, contact_location: c?.location ?? null,
         contact_booking_system: c?.booking_system ?? null, contact_booking_system_name: c?.booking_system_name ?? null,
         /** Kanaal van het laatste uitgaande contactmoment (voor "Benaderd via …"). */
+        contact_last_moment: last.get(d.contact_id) ?? null,
         contact_last_out_channel: [...(touchesBy.get(d.contact_id) ?? [])].filter((t) => t.direction === "uit").sort((a, b) => b.at.localeCompare(a.at))[0]?.channel ?? null,
         wait: reminderState(d.stage, touchesBy.get(d.contact_id) ?? [], now),
         money: dealMoney(d, payments, projects, rate),

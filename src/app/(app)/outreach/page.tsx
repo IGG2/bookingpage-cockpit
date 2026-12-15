@@ -1,3 +1,4 @@
+import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
 import { getRepo } from "@/data";
@@ -35,6 +36,7 @@ export default async function OutreachPage() {
           <LogTouchpoint targets={targets} />
         </div>
       </header>
+      <SectionNav section="Verkoop" />
       {data.contacts.length === 0 ? (
         <EmptyState title="Nog geen contacten. Voeg eerst een lead toe in de Pipeline." />
       ) : (

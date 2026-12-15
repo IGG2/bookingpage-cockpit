@@ -12,6 +12,8 @@ import { whatsappLink } from "./whatsapp";
  */
 export const REMINDER_MODE: "handmatig" | "whatsapp_cloud" = "handmatig";
 export const REMINDER_AFTER_DAYS = 2;
+const PITCH_REMINDER_AFTER_DAYS = 7;
+const FIRST_PITCH_NOTE = "Eerste WhatsApp-pitch voor boekingssysteem met twee demo’s";
 export const LATE_AFTER_DAYS = 3;
 /** Na zoveel herinneringen zonder reactie: voorstel om te pauzeren of op Verloren te zetten. */
 export const MAX_REMINDERS = 2;
@@ -19,7 +21,7 @@ export const MAX_REMINDERS = 2;
 export const REMINDER_NOTE = "Herinnering verstuurd";
 
 export type WaitLevel = "wacht" | "herinnering" | "te_laat";
-export type WaitState = { days: number; level: WaitLevel; since: string; channel: Channel; reminders: number; giveUp: boolean };
+export type WaitState = { days: number; level: WaitLevel; since: string; channel: Channel; reminders: number; giveUp: boolean; reminderAfter?: number; onePitchReminder?: boolean };
 
 const OPEN_WAIT_STAGES: DealStage[] = ["benaderd", "gesprek", "demo", "offerte"];
 
@@ -34,13 +36,19 @@ export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direc
   if (last.direction !== "uit") return null;
   const lastIn = sorted.findLastIndex((t) => t.direction === "in");
   const outsSinceIn = sorted.slice(lastIn + 1).filter((t) => t.direction === "uit");
+  const firstPitch = outsSinceIn.findIndex((touch) => touch.note === FIRST_PITCH_NOTE);
   const reminders = outsSinceIn.filter((t) => t.note?.startsWith(REMINDER_NOTE)).length;
   const days = Math.max(0, differenceInCalendarDays(parseISO(localDay(now, tz)), parseISO(localDay(new Date(last.at), tz))));
+  if (firstPitch >= 0) {
+    const followedUp = outsSinceIn.length > firstPitch + 1;
+    return { days, level: days >= PITCH_REMINDER_AFTER_DAYS && !followedUp ? "herinnering" : "wacht",
+      since: last.at, channel: last.channel, reminders, giveUp: followedUp, reminderAfter: PITCH_REMINDER_AFTER_DAYS, onePitchReminder: true };
+  }
   const level: WaitLevel = days >= LATE_AFTER_DAYS ? "te_laat" : days >= REMINDER_AFTER_DAYS ? "herinnering" : "wacht";
   return { days, level, since: last.at, channel: last.channel, reminders, giveUp: reminders >= MAX_REMINDERS && days >= REMINDER_AFTER_DAYS };
 }
 
-export const reminderDue = (w: WaitState | null) => !!w && w.days >= REMINDER_AFTER_DAYS && !w.giveUp;
+export const reminderDue = (w: WaitState | null) => !!w && w.days >= (w.reminderAfter ?? REMINDER_AFTER_DAYS) && !w.giveUp;
 
 /** Gebruik het eerdere contactkanaal en de actuele contactgegevens. */
 export function reminderDraftLink(channel: Channel, contact: Parameters<typeof availableChannels>[0], text: string): string | null {

@@ -31,7 +31,7 @@ test("offerte-detail met dagen sinds laatste contact", () => {
 test("projectdeadline binnen 7 dagen", () => {
   const [i] = todayItems([], [project({ deadline: "2026-12-15" })], now);
   expect(i.kind).toBe("deadline");
-  expect(i.href).toBe("/projecten");
+  expect(i.href).toBe("/projecten#project-id-9");
 });
 test("project live met deadline morgen verschijnt niet", () =>
   expect(todayItems([], [project({ stage: "live", deadline: "2026-12-12" })], now)).toEqual([]));

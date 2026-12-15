@@ -5,15 +5,15 @@ import type { OutreachPurpose } from "@/lib/booking-pitch";
 import { draftOutreachAction } from "@/data/openai-actions";
 import { enrollOutreach } from "@/data/outreach-agent-actions";
 
-export function EnrollLead({ leads, today, purpose }: {
-  leads: { id: string; name: string; warm: boolean }[]; today: string; purpose: OutreachPurpose;
+export function EnrollLead({ leads, today, purpose, selected }: {
+  leads: { id: string; name: string; warm: boolean }[]; today: string; purpose: OutreachPurpose; selected?: string;
 }) {
   const [state, action, pending] = useActionState(enrollOutreach, { message: "" });
   return (
     <form action={action} className="space-y-3 text-sm">
       <input type="hidden" name="purpose" value={purpose} />
       <label className="block">Lead
-        <select name="deal" required className="input mt-1" defaultValue="">
+        <select name="deal" required className="input mt-1" defaultValue={leads.some((d) => d.id === selected) ? selected : ""}>
           <option value="" disabled>Kies een lead</option>
           {leads.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.warm ? "Warm" : "Koud"}</option>)}
         </select>
@@ -21,7 +21,10 @@ export function EnrollLead({ leads, today, purpose }: {
       <label className="block">Opvolgen vanaf
         <input className="input mt-1" type="date" name="date" min={today} defaultValue={today} required />
       </label>
-      <label className="block">Wanneer en hoe gaf de lead toestemming?
+      {purpose === "booking_pitch" && <label className="block">Toestemming ontvangen op
+        <input className="input mt-1" type="date" name="consentOn" max={today} required />
+      </label>}
+      <label className="block">{purpose === "booking_pitch" ? "Bron en bewijs van toestemming" : "Wanneer en hoe gaf de lead toestemming?"}
         <textarea name="consent" className="input mt-1" minLength={5} maxLength={500} required rows={2} />
       </label>
       <label className="flex items-start gap-2">

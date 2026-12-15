@@ -6,7 +6,7 @@ import { AddPayment, AddSubscription, FxRateForm, MarkReceived, SubStatusButtons
 import { IncomeChart } from "@/components/finance/IncomeChart";
 import { monthPeriods } from "@/lib/finance";
 import { projectedIncome, realizedIncome } from "@/lib/forecast";
-import { formatMoney, latestRate, type MoneySum } from "@/lib/money";
+import { formatMoney, latestRate, sumMoney, type MoneySum } from "@/lib/money";
 import { mrr } from "@/lib/mrr";
 import { localDay } from "@/lib/today";
 import type { Currency } from "@/lib/types";
@@ -35,6 +35,21 @@ export default async function FinancienPage({ searchParams }: { searchParams: Pr
     verwacht: m.period.end < new Date(today) ? 0 : inTarget(projectedIncome({ deals: data.deals, payments: data.payments, subs: data.subs, period: m.period, to, rate }), to),
   }));
   const open = data.payments.filter((p) => p.status === "verwacht").sort((a, b) => a.date.localeCompare(b.date));
+  const outstanding = sumMoney(open.map((p) => ({ cents: p.amount_cents, currency: p.currency })), to, rate);
+  const clients = new Map(data.contacts.map((contact) => [contact.id, contact]));
+  const deals = new Map(data.deals.map((deal) => [deal.id, deal]));
+  const projectIndex = new Map(data.projects.map((project) => [project.id, project]));
+  const byClient = new Map<string, { name: string; payments: typeof data.payments }>();
+  for (const payment of [...data.payments].sort((a, b) => b.date.localeCompare(a.date))) {
+    const project = payment.project_id ? projectIndex.get(payment.project_id) : undefined;
+    const dealId = payment.deal_id ?? project?.deal_id;
+    const deal = dealId ? deals.get(dealId) : undefined;
+    const client = deal ? clients.get(deal.contact_id) : undefined;
+    const key = client?.id ?? project?.id ?? "unlinked";
+    const entry = byClient.get(key) ?? { name: client?.company || client?.name || project?.name || "Zonder gekoppelde klant", payments: [] };
+    entry.payments.push(payment);
+    byClient.set(key, entry);
+  }
   const projects = data.projects.map((p) => ({ id: p.id, name: p.name }));
   const pName = new Map(data.projects.map((p) => [p.id, p.name]));
 
@@ -60,12 +75,24 @@ export default async function FinancienPage({ searchParams }: { searchParams: Pr
         <div className="card" data-testid="ontvangen-maand"><div className="text-xs text-muted">Ontvangen deze maand</div><Amount sum={realizedNow} to={to} /></div>
         <div className="card" data-testid="verwacht-maand"><div className="text-xs text-muted">Verwacht deze maand</div><Amount sum={projectedNow} to={to} /></div>
         <div className="card" data-testid="mrr"><div className="text-xs text-muted">Vaste inkomsten per maand (MRR)</div><Amount sum={mrrNow} to={to} /></div>
-        <div className="card"><FxRateForm today={today} current={rate} /></div>
+        <div className="card" data-testid="openstaand-saldo"><div className="text-xs text-muted">Openstaand saldo</div><Amount sum={outstanding} to={to} /></div>
       </section>
+
+      <details className="card"><summary className="cursor-pointer text-sm text-accent">Wisselkoers instellen</summary><div className="mt-3 max-w-sm"><FxRateForm today={today} current={rate} /></div></details>
 
       <section className="card">
         <h2 className="card-title">Verwacht vs. ontvangen <span className="text-muted font-normal">{to}{mixed ? " · alleen bedragen in " + to : ""}</span></h2>
         <IncomeChart rows={rows} currency={to} />
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">Betalingen per klant</h2>
+        {byClient.size === 0 ? <p className="text-sm text-muted">Nog geen betalingen vastgelegd.</p> :
+          <div className="divide-y divide-line">{[...byClient.values()].sort((a, b) => a.name.localeCompare(b.name, "nl")).map(({ name, payments }, index) =>
+            <details key={index} className="py-2 text-sm">
+              <summary className="cursor-pointer font-medium">{name} <span className="text-muted">· {payments.length} betalingen</span></summary>
+              <ul className="mt-2 space-y-1 text-sm text-muted">{payments.map((p) => <li key={p.id}>{p.date} · {formatMoney({ cents: p.amount_cents, currency: p.currency })} · {p.status}</li>)}</ul>
+            </details>)}</div>}
       </section>
 
       <div className="grid md:grid-cols-2 gap-3">

@@ -35,7 +35,7 @@ export function todayItems(deals: DealWithContact[], projects: Project[], now: D
   const weekEnd = format(addDays(parseISO(today), 7), "yyyy-MM-dd");
   for (const p of projects) {
     if (p.stage === "live" || p.stage === "onderhoud" || !p.deadline || p.deadline > weekEnd) continue;
-    items.push({ kind: "deadline", title: `Deadline ${p.name}`, detail: `Oplevering ${p.deadline}`, overdue: p.deadline < today, href: "/projecten", sortKey: p.deadline });
+    items.push({ kind: "deadline", title: `Deadline ${p.name}`, detail: `Oplevering ${p.deadline}`, overdue: p.deadline < today, href: `/projecten#project-${p.id}`, sortKey: p.deadline });
   }
 
   return items.sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.sortKey.localeCompare(b.sortKey));
