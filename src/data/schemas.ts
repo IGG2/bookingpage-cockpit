@@ -36,6 +36,7 @@ const optMatch = (re: RegExp, msg: string) => opt.refine((v) => v === null || re
 export const ProjectInput = z.object({
   name: text, type: z.enum(SERVICE_TYPES).nullable().optional(), stage: z.enum(PROJECT_STAGES).optional(),
   deadline: day.nullable().optional(),
+  intake_materials: z.string().trim().max(1000).transform((value) => value || null).optional(),
   github_repo: optMatch(/^[\w.-]+\/[\w.-]+$/, "Gebruik eigenaar/naam"),
   vercel_project: optMatch(/^[\w.-]+$/, "Ongeldige Vercel-projectnaam"),
   live_url: optMatch(/^https?:\/\/\S+$/i, "URL moet met http(s):// beginnen"),

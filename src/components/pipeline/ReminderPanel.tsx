@@ -17,6 +17,10 @@ export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, 
   if (!w || (!reminderDue(w) && !w.giveUp)) return null;
   // Openen van het concept legt niets vast en verstuurt niets; dat blijven twee bewuste acties van Imardio.
 
+  if (w.giveUp && w.onePitchReminder) {
+    return <p className="text-xs text-muted">De eenmalige pitchopvolging is gebruikt.</p>;
+  }
+
   if (w.giveUp) {
     return (
       <div className="rounded-xl border border-red-300 bg-red-50 p-2 text-xs space-y-1" data-testid="herinnering-opgeven">

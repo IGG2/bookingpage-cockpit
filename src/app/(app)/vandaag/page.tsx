@@ -1,3 +1,6 @@
+import { agentDaySummary, loadOutreachAgent } from "@/data/outreach-agent";
+import { PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
+import { inDailySalesWork, projectBlockages } from "@/lib/sales";
 import { reminderDue } from "@/lib/reminders";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO, startOfISOWeek, subDays } from "date-fns";
@@ -41,7 +44,11 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const shownWork = queue.filter(werk);
   const rate = latestRate(data.rates, now);
 
-  const briefing = dailyBriefing({ deals: data.deals, projects: data.projects, tasks }, now);
+  const agent = await loadOutreachAgent(data, now).catch(() => null);
+  const daily = agent ? agentDaySummary(agent) : null;
+  const blocked = new Set(projectBlockages(data.projects, tasks, now));
+  const blockedProjects = data.projects.filter((project) => blocked.has(project.id));
+  const briefing = dailyBriefing({ deals: data.deals.filter(inDailySalesWork), projects: data.projects, tasks }, now);
   const allItems = todayItems(data.deals, data.projects, now);
   // Klantopvolging die al als actie in de briefing staat niet herhalen; deadlines en overige klanten blijven.
   // Klantopvolging staat volledig in de werkvoorraad; hier alleen projectdeadlines.
@@ -81,6 +88,27 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             <h1 className="large-title"><span className="sr-only">Vandaag: </span>{greet(hour)}</h1>
           </div>
         </header>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Dagresultaat">
+          <Link href="/outreach/agent" className="card transition-colors hover:border-accent/40">
+            <h2 className="card-title">AI-opvolgagent</h2>
+            <p className="text-sm font-medium">{!agent ? "Status tijdelijk niet beschikbaar"
+              : !agent.ready ? "Wacht op WhatsApp Business" : agent.automatic ? "Verzending staat aan" : "Verzending gepauzeerd"}</p>
+            {daily && <p className="mt-1 text-xs text-muted">{daily.accepted} aangenomen · {daily.delivered} bezorgd · {daily.replies} reacties</p>}
+            {agent && <p className="mt-1 text-xs text-muted">{agent.pitchReady} klaar · dagdoel {PITCH_MINIMUM}–{PITCH_DAILY_LIMIT} eerste pitches</p>}
+          </Link>
+          <Link href="/pipeline?tab=wacht" className="card transition-colors hover:border-accent/40">
+            <h2 className="card-title">Wachten op reactie</h2>
+            <p className="text-2xl font-semibold tabular-nums">{waiting.length}</p>
+            <p className="text-xs text-muted">{remindersDue.length} herinneringen klaar</p>
+          </Link>
+          <section className="card sm:col-span-2 xl:col-span-1">
+            <h2 className="card-title">Vastlopende projecten</h2>
+            {blockedProjects.length > 0 ? <ul className="space-y-1 text-sm">
+              {blockedProjects.slice(0, 3).map((project) => <li key={project.id}><Link className="text-accent hover:underline" href={`/projecten#project-${project.id}`}>{project.name}</Link></li>)}
+              {blockedProjects.length > 3 && <li><Link href="/projecten" className="text-accent">Alle {blockedProjects.length} projecten bekijken</Link></li>}
+            </ul> : <p className="text-sm text-muted">Geen geblokkeerde of achterstallige projecten.</p>}
+          </section>
+        </div>
         <div className="card">
           <h2 id="dagbriefing-titel" className="card-title">Dagbriefing</h2>
           <p className="text-sm" data-testid="briefing-samenvatting">{briefing.summary}</p>

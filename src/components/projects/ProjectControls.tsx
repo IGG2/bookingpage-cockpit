@@ -18,7 +18,7 @@ const MSG = "Controleer de velden: GitHub als eigenaar/naam, URL met https://.";
 const fields = (fd: FormData) => {
   const s = (k: string) => String(fd.get(k) ?? "").trim();
   return { name: s("name"), type: (s("type") || null) as ServiceType | null, deadline: s("deadline") || null,
-    github_repo: s("github_repo"), vercel_project: s("vercel_project"), live_url: s("live_url") };
+    intake_materials: s("intake_materials"), github_repo: s("github_repo"), vercel_project: s("vercel_project"), live_url: s("live_url") };
 };
 
 function Fields({ p }: { p?: Project }) {
@@ -29,6 +29,7 @@ function Fields({ p }: { p?: Project }) {
         <select name="type" aria-label="Type" defaultValue={p?.type ?? ""} className="input"><option value="">Type…</option>{SERVICE_TYPES.map((s) => <option key={s} value={s}>{SERVICE_LABELS[s]}</option>)}</select>
         <input name="deadline" type="date" aria-label="Deadline" defaultValue={p?.deadline ?? ""} className="input" />
       </div>
+      <label className="block text-sm">Nog nodig van de klant<textarea name="intake_materials" rows={2} maxLength={1000} defaultValue={p?.intake_materials ?? ""} className="input mt-1" /></label>
       <input name="github_repo" aria-label="GitHub-repo" placeholder="GitHub-repo (eigenaar/naam)" defaultValue={p?.github_repo ?? ""} className="input" />
       <input name="vercel_project" aria-label="Vercel-project" placeholder="Vercel project-ID of naam" defaultValue={p?.vercel_project ?? ""} className="input" />
       <input name="live_url" aria-label="Live-URL" placeholder="https://…" defaultValue={p?.live_url ?? ""} className="input" />

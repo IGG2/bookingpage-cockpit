@@ -1,3 +1,4 @@
+import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -54,6 +55,7 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
         </div>
         <TaskEditor projects={projectOptions} projectId={projectName ? filters.project : undefined} />
       </header>
+      <SectionNav section="Uitvoering" />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Statusoverzicht">
         {counters.map((counter) => (

@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { dealHref } from "@/lib/today";
 import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
@@ -13,7 +15,7 @@ import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE
 
 type D = DashboardData["deals"][number];
 
-export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMove: (id: string, s: DealStage) => void }) {
+export function DealCard({ deal, today, onMove, focused = false }: { deal: D; today: string; focused?: boolean; onMove: (id: string, s: DealStage) => void }) {
   const [edit, setEdit] = useState(false);
   const [, start] = useTransition();
   const open = deal.stage !== "gewonnen" && deal.stage !== "verloren";
@@ -70,6 +72,7 @@ export function DealCard({ deal, today, onMove }: { deal: D; today: string; onMo
         {DEAL_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
       </select>
       {deal.contact_pitch && <p className="text-xs text-muted" title="Aanhaakpunt (intern)">💡 {deal.contact_pitch}</p>}
+      {!focused && <Link href={dealHref(deal.id)} className="block text-xs text-accent hover:underline">Klantkaart openen</Link>}
       <DealMoneyPanel deal={deal} />
       {open ? <ReminderPanel deal={deal} onMove={onMove} /> : null}
       {open ? <ContactPlan deal={deal} /> : null}

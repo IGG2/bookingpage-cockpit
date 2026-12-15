@@ -5,12 +5,10 @@ import { usePathname } from "next/navigation";
 /** Lijniconen in de geest van SF Symbols: 24px raster, ronde uiteinden, één lijndikte. */
 const ICONS: Record<string, React.ReactNode> = {
   vandaag: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>,
-  opdrachten: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="m3.5 6.5 1.2 1.2L7 5.4M3.5 12l1.2 1.2L7 10.9" /><circle cx="5" cy="17.5" r="1.1" /></>,
   pipeline: <><rect x="3" y="4" width="5" height="16" rx="1.6" /><rect x="9.5" y="4" width="5" height="11" rx="1.6" /><rect x="16" y="4" width="5" height="7" rx="1.6" /></>,
-  outreach: <><path d="M21 3 10.2 13.8" /><path d="M21 3 14.4 21l-4.2-7.2L3 9.6 21 3Z" /></>,
   projecten: <><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2h7.4A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-10Z" /></>,
   financien: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 9.5h19M6.5 15h4" /></>,
-  koppelingen: <><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1" /><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1" /></>,
+  koppelingen: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3m0 13v3M2.5 12h3m13 0h3M5.3 5.3l2.1 2.1m9.2 9.2 2.1 2.1m0-13.4-2.1 2.1m-9.2 9.2-2.1 2.1" /><circle cx="12" cy="12" r="6.5" /></>,
 };
 function Icon({ name, className = "" }: { name: string; className?: string }) {
   return (
@@ -20,14 +18,22 @@ function Icon({ name, className = "" }: { name: string; className?: string }) {
 }
 
 const ITEMS = [
-  { href: "/vandaag", label: "Vandaag", icon: "vandaag" },
-  { href: "/opdrachten", label: "Opdrachten", icon: "opdrachten" },
-  { href: "/pipeline", label: "Pipeline", icon: "pipeline" },
-  { href: "/outreach", label: "Outreach", icon: "outreach" },
-  { href: "/projecten", label: "Projecten", icon: "projecten" },
-  { href: "/financien", label: "Financiën", icon: "financien" },
-  { href: "/koppelingen", label: "Koppelingen", icon: "koppelingen" },
+  { href: "/vandaag", label: "Vandaag", icon: "vandaag", paths: ["/vandaag"] },
+  { href: "/pipeline", label: "Verkoop", icon: "pipeline", paths: ["/pipeline", "/outreach", "/verkoop"] },
+  { href: "/projecten", label: "Uitvoering", icon: "projecten", paths: ["/projecten", "/opdrachten"] },
+  { href: "/financien", label: "Financiën", icon: "financien", paths: ["/financien"] },
 ];
+
+export function SettingsLink({ mobile = false }: { mobile?: boolean }) {
+  const active = usePathname() === "/koppelingen";
+  return (
+    <Link href="/koppelingen" aria-label="Instellingen en koppelingen" aria-current={active ? "page" : undefined}
+      className={mobile ? "btn-ghost inline-flex size-10 items-center justify-center p-0" : "mt-auto hidden items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted hover:bg-black/5 md:flex"}>
+      <Icon name="koppelingen" className="size-[18px] text-accent" />
+      {!mobile && "Instellingen"}
+    </Link>
+  );
+}
 
 export function Nav() {
   const path = usePathname();
@@ -45,18 +51,18 @@ export function Nav() {
         </div>
       </div>
       {ITEMS.map((i) => {
-        const active = path.startsWith(i.href);
+        const active = i.paths.some((prefix) => path === prefix || path.startsWith(prefix + "/"));
         return (
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
             className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-0.5 text-[10px] font-medium tracking-normal transition-colors
               md:min-h-0 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:py-[7px] md:text-[14px] md:font-normal md:tracking-[-0.01em]
-              ${active ? "text-accent md:bg-black/[0.07] md:text-ink md:font-medium" : "text-muted md:text-ink/85 md:hover:bg-black/[0.04]"}
-              ${i.href === "/koppelingen" ? "hidden md:flex" : ""}`}>
+              ${active ? "text-accent md:bg-black/[0.07] md:text-ink md:font-medium" : "text-muted md:text-ink/85 md:hover:bg-black/[0.04]"}`}>
             <Icon name={i.icon} className={`size-6 md:size-[18px] ${active ? "text-accent" : "md:text-accent"}`} />
             {i.label}
           </Link>
         );
       })}
+      <SettingsLink />
     </nav>
   );
 }

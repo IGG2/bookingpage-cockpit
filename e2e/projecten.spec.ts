@@ -12,6 +12,7 @@ test("project in juiste fase met koppelstatus", async ({ page, request }) => {
   await page.goto("/projecten");
   const card = page.getByTestId("fase-bouw").locator("article", { hasText: "Barber Kev" });
   await expect(card).toBeVisible();
+  await card.getByText("Technische status", { exact: true }).click();
   await expect(card.getByText("GitHub: geen token ingesteld")).toBeVisible();
 });
 

@@ -1,3 +1,4 @@
+import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { getRepo } from "@/data";
@@ -14,12 +15,13 @@ export default async function ProjectenPage() {
   const repo = await getRepo();
   const [projects, tasks] = await Promise.all([repo.list("projects"), repo.list("tasks")]);
   const today = localDay(new Date());
-  const taskProgress = new Map<string, { total: number; done: number }>();
+  const taskProgress = new Map<string, { total: number; done: number; blocked: number }>();
   for (const task of tasks) {
     if (!task.project_id) continue;
-    const progress = taskProgress.get(task.project_id) ?? { total: 0, done: 0 };
+    const progress = taskProgress.get(task.project_id) ?? { total: 0, done: 0, blocked: 0 };
     progress.total++;
     if (task.status === "afgerond") progress.done++;
+    if (task.status === "geblokkeerd") progress.blocked++;
     taskProgress.set(task.project_id, progress);
   }
 
@@ -29,6 +31,7 @@ export default async function ProjectenPage() {
         <h1 className="large-title">Projecten</h1>
         <AddProject />
       </header>
+      <SectionNav section="Uitvoering" />
       {projects.length === 0 ? <EmptyState title="Nog geen projecten. Een gewonnen deal wordt vanzelf een project." /> : (
         <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
           {PROJECT_STAGES.map((stage) => {
@@ -42,13 +45,29 @@ export default async function ProjectenPage() {
                     const urgent = days !== null && days < 3 && stage !== "live" && stage !== "onderhoud";
                     const progress = taskProgress.get(p.id);
                     return (
-                      <article key={p.id} className="card p-3 text-sm space-y-2">
+                      <article key={p.id} id={`project-${p.id}`} className="card scroll-mt-4 p-3 text-sm space-y-2">
                         <div className="font-medium">{p.name}</div>
                         <div className="flex flex-wrap gap-1">
                           {p.type && <span className="pill">{SERVICE_LABELS[p.type]}</span>}
+                          {!!progress?.blocked && <span className="pill text-danger">{progress.blocked} geblokkeerd</span>}
                           {p.deadline && <span className={`pill ${urgent ? "bg-danger! text-white!" : ""}`}>Deadline {p.deadline}</span>}
                         </div>
-                        <ProjectStatus repo={p.github_repo} vercel={p.vercel_project} />
+                        {p.intake_materials && <p className="break-words text-xs text-muted"><strong>Nog nodig:</strong> {p.intake_materials}</p>}
+                        <details>
+                          <summary className="cursor-pointer text-xs text-accent">Checklist van intake tot live</summary>
+                          <ol className="mt-2 space-y-1 text-xs">
+                            {PROJECT_STAGES.filter((step) => step !== "onderhoud").map((step) => {
+                              const complete = PROJECT_STAGES.indexOf(step) < PROJECT_STAGES.indexOf(stage) || (step === "live" && stage === "live");
+                              return <li key={step} aria-current={step === stage ? "step" : undefined} className={complete ? "text-moss" : "text-muted"}>
+                                {complete ? "✓" : step === stage ? "●" : "○"} {PROJECT_STAGE_LABELS[step]}{step === stage && step !== "live" && " · Nu"}
+                              </li>;
+                            })}
+                          </ol>
+                        </details>
+                        <details>
+                          <summary className="cursor-pointer text-xs text-muted">Technische status</summary>
+                          <ProjectStatus repo={p.github_repo} vercel={p.vercel_project} />
+                        </details>
                         {p.live_url && <a href={p.live_url} target="_blank" className="text-xs text-accent hover:underline">Live bekijken</a>}
                         <Link href={tasksHref({ project: p.id })} className="block text-xs text-accent hover:underline">
                           {progress ? `${progress.done} van ${progress.total} opdrachten afgerond` : "Opdrachten bekijken"}

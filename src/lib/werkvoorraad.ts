@@ -1,5 +1,6 @@
 import { dealHref, localDay, TZ } from "./today";
-import type { Deal } from "./types";
+import { inDailySalesWork } from "./sales";
+import type { Contact, Deal } from "./types";
 
 export const WORK_FILTERS = ["alle", "te_laat", "vandaag", "geen_stap"] as const;
 export type WorkFilter = (typeof WORK_FILTERS)[number];
@@ -7,7 +8,7 @@ export type WorkBucket = Exclude<WorkFilter, "alle">;
 export const WORK_LABELS: Record<WorkFilter, string> = { alle: "Alles", te_laat: "Te laat", vandaag: "Vandaag", geen_stap: "Zonder volgende stap" };
 
 type WorkDeal = Pick<Deal, "id" | "stage" | "next_action" | "next_action_date" | "service"> & {
-  contact_name: string; contact_priority: "A" | "B" | "C" | "D" | "X" | null; contact_location?: string | null;
+  contact_name: string; contact_priority: "A" | "B" | "C" | "D" | "X" | null; contact_location?: string | null; contact_booking_system?: Contact["booking_system"];
 };
 export type WorkItem = {
   id: string; name: string; bucket: WorkBucket; priority: WorkDeal["contact_priority"]; stage: Deal["stage"];
@@ -31,6 +32,7 @@ export function workQueue(deals: WorkDeal[], now: Date, tz = TZ) {
   const today = localDay(now, tz);
   const items: WorkItem[] = [];
   for (const d of deals) {
+    if (!inDailySalesWork(d)) continue;
     const bucket = workBucket(d, today);
     if (!bucket) continue;
     items.push({ id: d.id, name: d.contact_name, bucket, priority: d.contact_priority, stage: d.stage, action: d.next_action?.trim() || null, date: d.next_action_date, href: dealHref(d.id) });
