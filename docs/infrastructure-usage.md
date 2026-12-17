@@ -1,0 +1,5 @@
+# Infrastructure & Usage
+- Production is fail-closed: set `INFRA_OWNER_USER_ID` to the authenticated owner UUID and `INFRA_SNAPSHOT_JSON` to the private inventory JSON. Neither is a NEXT_PUBLIC variable. Demo mode always renders fictional examples; never copy customer inventory to Git.
+- The snapshot defines capturedAt (ISO time), period, services (name, plan, https URL, costUsd nullable, metrics with name, used nullable, limit nullable, unit, optional note), projects (name, provider, category, optional client, costUsd nullable). Categories: productie, demo, intern, archief, onbevestigd.
+- Update the server-side encrypted environment snapshot and redeploy when a fresh audit is available. A snapshot >24h old is marked stale. Missing data is explicitly unknown. Thresholds 70%, 85%, 95% are in-app status indicators, not push notifications.
+- Real-time provider usage requires separately-scoped read-only integrations. Do not use broad access tokens or expose private inventory on preview deployments. Keep shared costs unallocated until attribution is verified.

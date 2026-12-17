@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getRepo } from "@/data";
 import { IntakeKeyAdmin } from "@/components/integrations/IntakeKeyAdmin";
 import { IntakeRuns } from "@/components/integrations/IntakeRuns";
@@ -21,6 +22,7 @@ export default async function KoppelingenPage() {
   return (
     <div className="space-y-4">
       <h1 className="large-title">Koppelingen</h1>
+      <Link href="/infrastructure" className="card block space-y-1"><span className="font-semibold text-accent">Infrastructure &amp; Usage →</span><p className="text-sm text-muted">Capaciteit, projectinventaris, kosten en waarschuwingen.</p></Link>
       <div className="grid md:grid-cols-2 gap-3">
         {ITEMS.map((i) => {
           const on = !!process.env[i.env];
