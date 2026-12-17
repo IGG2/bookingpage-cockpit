@@ -25,7 +25,8 @@ const ITEMS = [
 ];
 
 export function SettingsLink({ mobile = false }: { mobile?: boolean }) {
-  const active = usePathname() === "/koppelingen";
+  const path = usePathname();
+  const active = path === "/koppelingen" || path === "/infrastructure";
   return (
     <Link href="/koppelingen" aria-label="Instellingen en koppelingen" aria-current={active ? "page" : undefined}
       className={mobile ? "btn-ghost inline-flex size-10 items-center justify-center p-0" : "mt-auto hidden items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted hover:bg-black/5 md:flex"}>
