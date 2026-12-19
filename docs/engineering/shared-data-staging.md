@@ -1,0 +1,5 @@
+# Shared data staging — synthetic only
+
+The separate PostgreSQL CI service runs the pilot SQL without connecting to Supabase or any actual customer system. Two independent sessions contend for an aggregate row across booking, webshop and quotation. The test asserts lock contention, one version winner, one audit event, tenant denial, and logical dump/restore into a fresh database with RLS/policies intact.
+
+This validates database-level primitives, NOT a full multi-connection application adapter or a complete Supabase recovery. Cluster roles are pre-created in the same disposable cluster; Auth, object storage, external integrations and provider behavior are not part of this test. Production remains disabled. Staging still needs full adapter integration, membership-revocation locking, verified identity/role binding, manager-only audit rules, advisors, and a recoverable project backup and restore. No production migrations or deployment from this PR. Rollback: discard the CI container and branch.
