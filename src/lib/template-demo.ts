@@ -1,4 +1,5 @@
 /** Fictieve, geïsoleerde scenario's; geen calls naar database of betaal-/berichtproviders. */
+import { calculateAvailableStarts } from "./product-cores/booking";
 export type Slot = { start: number; end: number };
 export const DEMO_BOOKINGS: readonly Slot[] = [{ start: 600, end: 630 }];
 export const DEMO_SERVICES = [
@@ -8,11 +9,7 @@ export const DEMO_SERVICES = [
 export function availableSlots(duration: number, reserved: readonly Slot[]) {
   if (!Number.isSafeInteger(duration) || duration < 30 || duration > 180 || duration % 30 !== 0) throw new Error("Ongeldige duur");
   if (reserved.some(s => !Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end) || s.start < 540 || s.end > 780 || s.start >= s.end)) throw new Error("Ongeldige reservering");
-  const slots: number[] = [];
-  for (let start = 540; start + duration <= 780; start += 30) {
-    if (reserved.every(s => start + duration <= s.start || start >= s.end)) slots.push(start);
-  }
-  return slots;
+  return calculateAvailableStarts([{ start: 540, end: 780 }], reserved, duration, 0, 30);
 }
 export const formatSlot = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 export function reserveDemoSlot(start: number, duration: number, reserved: readonly Slot[]) {
