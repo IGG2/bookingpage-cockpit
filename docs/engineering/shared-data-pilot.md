@@ -1,0 +1,14 @@
+# Shared data layer pilot v0.1.0
+
+**Isolated only.** `supabase/pilot/0001_shared_data.sql` is deliberately outside the standard migration directory. The only executable adapter uses an injected transaction interface; no existing route, application environment, provider or database has been connected. No new Supabase project required.
+
+- UUID business and membership boundary; owner/admin/staff/viewer roles. Each domain has one independently versioned aggregate per business, with a composite key. All tables have RLS. Private schema denies browser, anonymous and service-role access; the unassigned NOLOGIN writer uses fixed SQL and transaction-local verified actor/business context. No SECURITY DEFINER or public RPC.
+- Within one transaction, lock the domain aggregate, authorize active membership, apply existing Booking/Webshop/Quotation functions to trusted state, conditionally update version and append metadata-only event. Booking collision and webshop stock checks therefore use the latest locked state. Replays do not create events or increment versions.
+- The pilot stores small versioned JSON snapshots to avoid duplicating pricing/scheduling logic; it is not a final high-volume data model. The database enforces the outer business key; domain-core validation enforces the nested structure and scope. Only trusted seed configuration is supported.
+- Access is internal only. No customer checkout, payment reconciliation, quote acceptance token, public API, membership editing, media, message delivery or migration of customer data. No PII in fixtures. Do not give the writer role to any client or service-role key.
+
+## Verification and release gate
+
+PGlite integration suite applies the SQL to a fresh ephemeral Postgres instance, tests denied access, atomic reserve/replay/stock restoration, quote approval and audit metadata. PGlite serializes transactions on one connection; this is not multi-connection load or deadlock proof. The adapter accepts an already verified server identity; a future API must authenticate it independently and cannot accept caller-controlled actor identity, dates or payment approval. Membership changes must acquire the same domain locks in a documented consistent order (or use a stronger shared tenant lock) and recheck authorization; membership changes are not part of this pilot.
+
+Before any production migration: separate staging Postgres/Supabase restore, verify actual auth/session and role grants, multi-connection races, role revocation, indexes and capacity; run database advisors, review private schema/API exposure and write privileges, migrate/version normalized rows if warranted, independent security review, tested backup/restore, explicit owner approval. Keep the existing project and aliases untouched. Rollback now simply discards the isolated database or reverts this PR; no live database operation is needed.
