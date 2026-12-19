@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveSalesMilestones, saveSalesQualification, saveSalesResponse } from "@/data/sales-actions";
-import { SALES_OUTCOMES, SALES_OUTCOME_LABELS } from "@/lib/sales";
+import { SALES_OUTCOMES, SALES_OUTCOME_LABELS, type SalesOutcome } from "@/lib/sales";
 import type { Contact, Deal, Touchpoint } from "@/lib/types";
 
 function Feedback({ state }: { state: { message: string; error?: boolean } }) {
@@ -25,17 +25,19 @@ export function QualificationForm({ contact }: { contact: Pick<Contact, "id" | "
   );
 }
 
-export function ResponseForm({ touch }: { touch: Pick<Touchpoint, "id" | "sales_outcome"> }) {
+export function ResponseForm({ touch, suggestion }: { touch: Pick<Touchpoint, "id" | "sales_outcome">; suggestion?: SalesOutcome | null }) {
   const [state, action, pending] = useActionState(saveSalesResponse, { message: "" });
+  const [outcome, setOutcome] = useState(touch.sales_outcome ?? "");
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input name="touchpoint" type="hidden" value={touch.id} />
       <label className="block text-xs text-muted">Reactielabel
-        <select name="outcome" className="input mt-1" defaultValue={touch.sales_outcome ?? ""}>
+        <select name="outcome" className="input mt-1" value={outcome} onChange={e=>setOutcome(e.target.value as SalesOutcome | "")}>
           <option value="">Te beoordelen</option>
           {SALES_OUTCOMES.map((outcome) => <option key={outcome} value={outcome}>{SALES_OUTCOME_LABELS[outcome]}</option>)}
         </select>
       </label>
+      {suggestion && !touch.sales_outcome && <button type="button" className="btn-ghost" onClick={()=>setOutcome(suggestion)}>Gebruik voorstel</button>}
       <button disabled={pending} className="btn-ghost">Reactie opslaan</button>
       <Feedback state={state} />
     </form>

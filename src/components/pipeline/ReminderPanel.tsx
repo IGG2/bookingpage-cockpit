@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { dealTarget, LogTouchpoint } from "@/components/outreach/LogTouchpoint";
 import type { DashboardData } from "@/data/service";
-import { REMINDER_NOTE, reminderDraftLink, reminderDue, reminderMessage } from "@/lib/reminders";
+import { reminderReady } from "@/lib/sales-command";
+import { REMINDER_NOTE, reminderDraftLink, reminderMessage } from "@/lib/reminders";
 import { CHANNEL_LABELS, type DealStage } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
@@ -11,10 +12,10 @@ type D = DashboardData["deals"][number];
  * Herinnering na 2+ dagen zonder reactie. Eén klik opent het klaargezette concept in het kanaal waarlangs is
  * benaderd; versturen doe je daar zelf. "Herinnering verstuurd" legt het daarna apart vast (en start de wachttijd opnieuw).
  */
-export function ReminderPanel({ deal, onMove }: { deal: D; onMove: (id: string, s: DealStage) => void }) {
+export function ReminderPanel({ deal, today, onMove }: { deal: D; today: string; onMove: (id: string, s: DealStage) => void }) {
   const w = deal.wait;
   const [text, setText] = useState(() => reminderMessage({ ...deal, booking_system: deal.contact_booking_system }, (w?.reminders ?? 0) + 1));
-  if (!w || (!reminderDue(w) && !w.giveUp)) return null;
+  if (!w || (!reminderReady(deal,today) && !w.giveUp)) return null;
   // Openen van het concept legt niets vast en verstuurt niets; dat blijven twee bewuste acties van Imardio.
 
   if (w.giveUp && w.onePitchReminder) {

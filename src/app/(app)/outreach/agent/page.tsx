@@ -1,7 +1,7 @@
 import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { bookingDemos, bookingPitch } from "@/lib/booking-demos";
-import { PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
+import { OUTREACH_ACTIVATION_APPROVED, PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
 import { AgentDraft, EnrollLead } from "@/components/outreach/AgentForms";
 import { agentDaySummary, deliveryLabels, loadOutreachAgent } from "@/data/outreach-agent";
 import { pauseOutreach, setAutomatic } from "@/data/outreach-agent-actions";
@@ -13,7 +13,7 @@ export default async function OutreachAgentPage({ searchParams }: { searchParams
   const data = await loadOutreachAgent();
   const names = new Map(data.leads.map((d) => [d.contactId, d.name]));
   const enrolled = new Set(data.enrollments.map((e) => e.contact_id));
-  const enrollable = data.leads.filter((d) => d.phone && !data.blocked.has(d.phone));
+  const enrollable = data.leads.filter((d) => d.phone && !d.hold && !data.blocked.has(d.phone));
   const todayDeliveries = data.deliveries.filter((m) => m.day === data.today);
   const daily = agentDaySummary(data);
   const pitchedToday = daily.accepted;
@@ -21,7 +21,7 @@ export default async function OutreachAgentPage({ searchParams }: { searchParams
   const remaining = Math.max(0, PITCH_DAILY_LIMIT - todayDeliveries.length);
   const shortfall = Math.max(0, PITCH_MINIMUM - pitchedToday - pitchClaimsInProgress - Math.min(remaining, data.pitchReady));
   const pitched = new Set(data.deliveries.filter((m) => m.purpose === "booking_pitch" && ["accepted","delivered","read"].includes(m.status)).map((m) => m.contact_id));
-  const suggestions = data.leads.filter((d) => !enrolled.has(d.contactId) && d.due && d.due <= data.today);
+  const suggestions = data.leads.filter((d) => !enrolled.has(d.contactId) && !d.hold && !(d.phone&&data.blocked.has(d.phone)) && d.due && d.due <= data.today);
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -37,7 +37,8 @@ export default async function OutreachAgentPage({ searchParams }: { searchParams
         {shortfall > 0 && <p className="text-sm text-muted">{remaining < shortfall
           ? "De daglimiet laat geen ruimte meer om het dagdoel te halen."
           : `Voor de dagdoelstelling zijn ${shortfall} extra geschikte prospects met vastgelegde toestemming nodig.`}</p>}
-        {(data.ready || data.automatic) && <form action={setAutomatic}>
+        {!OUTREACH_ACTIVATION_APPROVED && <p className="text-xs text-muted">Activering is geblokkeerd tot de officiële koppeling, toestemming, afmelding en wachtrij in een geïsoleerde omgeving zijn gevalideerd.</p>}
+        {((OUTREACH_ACTIVATION_APPROVED && data.ready) || data.automatic) && <form action={setAutomatic}>
           <input type="hidden" name="enabled" value={data.automatic ? "no" : "yes"} />
           <button className="btn-primary">{data.automatic ? "Verzending pauzeren" : "Automatisch verzenden aanzetten"}</button>
         </form>}
@@ -73,7 +74,7 @@ export default async function OutreachAgentPage({ searchParams }: { searchParams
             const lead = data.leads.find((d) => d.id === e.deal_id);
             const pitch = e.purpose === "booking_pitch";
             const block = data.blocked.has(e.phone) ? "Afgemeld" : e.paused ? "Gepauzeerd" : !lead ? "Deal gesloten" :
-              lead.phone !== e.phone ? "WhatsApp-nummer of kanaal gewijzigd" : data.stopped.has(e.contact_id) ? "Reactie ontvangen" :
+              lead.hold ? lead.hold : lead.phone !== e.phone ? "WhatsApp-nummer of kanaal gewijzigd" : data.stopped.has(e.contact_id) ? "Reactie ontvangen" :
               pitch && pitched.has(e.contact_id) ? "Pitch verstuurd" : pitch && !lead.pitchCandidate ? "Eerste pitch niet meer van toepassing" :
               pitch && !e.consent_on ? "Toestemmingsdatum ontbreekt" : pitch && !lead.qualified ? "Aanhaakpunt of bron ontbreekt" : null;
             return <li key={e.contact_id} className="py-3">
@@ -81,7 +82,7 @@ export default async function OutreachAgentPage({ searchParams }: { searchParams
                 <p><Link href={`/pipeline?kaart=${e.deal_id}`} className="font-medium text-accent">{names.get(e.contact_id) ?? "Gesloten deal"}</Link>
                   <span className="text-muted"> · {block ?? (pitch ? "Eerste pitch" : lead?.warm ? "Warm" : "Koud")} · {e.starts_on}</span></p>
                 {e.consent_on && <p className="text-xs text-muted">Toestemming {e.consent_on} · {e.consent}</p>}
-                {!block && <form action={pauseOutreach}><input type="hidden" name="contact" value={e.contact_id} /><button className="btn-ghost">Pauzeren</button></form>}
+                {!e.paused && <form action={pauseOutreach}><input type="hidden" name="contact" value={e.contact_id} /><button className="btn-ghost">Pauzeren</button></form>}
               </div>
               {!block && lead && <AgentDraft dealId={e.deal_id} phone={e.phone} ai={!pitch} initial={pitch ? bookingPitch(lead.name, lead.industry, lead.pitch) : lead.warm
                 ? "Goedendag, Bookingpage.sr hier. Zal ik u nog ergens mee helpen rond de demo? Als u geen berichten meer wilt, antwoord dan met STOP."
