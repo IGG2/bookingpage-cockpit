@@ -1,0 +1,5 @@
+# Automation Core v0.1.0
+
+Provider-independent, **dry-run only** state machine. Tenant scoped identifiers, unique event/rule/channel, trusted consent and scheduler authorization on enqueue, consent checked again at claim and completion. Bounded attempts (1–5), expiring lease with attempt number, capped backoff, terminal simulated/cancelled/dead states. Only metadata is returned; no message bodies, addresses, phone numbers or network requests. "Simulated" never means sent.
+
+A server adapter must atomically deduplicate and compare-and-swap version/lease under the tenant boundary, use server time, bind consent to a verified target/channel, recheck revocation and prevent unauthorized claim/complete. Before provider integration: transactional outbox, durable unique keys, conditional leases across independent workers, provider-side idempotency, cost and rate caps, opt-out, audit/redaction, monitoring, explicit release approval. No actual WhatsApp, email, webhook, scheduler, paid AI or external messages. The pure module is not a production queue: crash/retry behavior must be proven on a real isolated queue before connecting providers. Revert this PR as rollback.
