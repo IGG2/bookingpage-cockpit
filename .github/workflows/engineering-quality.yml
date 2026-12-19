@@ -55,3 +55,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Bewaar synthetische template screenshots
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: template-studio-screenshots
+          path: test-results/template-studio-*.png
+          if-no-files-found: ignore
+          retention-days: 7

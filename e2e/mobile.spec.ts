@@ -22,3 +22,17 @@ test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async 
   const noGlobalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(noGlobalOverflow).toBe(true);
 });
+
+test("mobiele templatebibliotheek: navigatie, configuratie en preview zonder horizontale overflow", async ({ page }) => {
+  await page.goto("/projecten");
+  await page.getByRole("navigation", { name: "Uitvoering" }).getByRole("link", { name: "Templates" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Templates" })).toBeVisible();
+  await page.getByRole("button", { name: /^Quotation/ }).click();
+  await page.getByLabel("Bedrijfsnaam").fill("Fictieve dienstverlener");
+  await page.getByLabel("Klantslug").fill("fictieve-dienstverlener");
+  await expect(page.getByText("bp-demo-quotation-fictieve-dienstverlener", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Bereken indicatie" }).click();
+  await expect(page.getByRole("status")).toContainText("SRD 275,00");
+  await page.screenshot({ path: "test-results/template-studio-mobile.png", fullPage: true, animations: "disabled" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

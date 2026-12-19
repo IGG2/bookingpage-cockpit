@@ -779,3 +779,28 @@ test("boekingssysteempitches gaan voor en delen de daglimiet met opvolging", asy
   expect((await db.query("select stage::text from deals where workspace_id=$1 and stage='benaderd'",[w])).rows).toEqual([{stage:"benaderd"}]);
   expect((await db.query("select count(*)::int as n from touchpoints where workspace_id=$1 and direction='uit'",[w])).rows).toEqual([{n:1}]);
 });
+
+test("template-batch met projectbinding: RLS, samengestelde FK en conflict negeren", async () => {
+  const u = "00000000-0000-0000-0000-000000000121";
+  const w = "10000000-0000-0000-0000-000000000121";
+  const foreign = "10000000-0000-0000-0000-000000000122";
+  const p = "20000000-0000-0000-0000-000000000121";
+  const f = "20000000-0000-0000-0000-000000000122";
+  await db.exec(`
+    insert into auth.users values ('${u}');
+    insert into workspaces (id,name) values ('${w}','Template'), ('${foreign}','Ander');
+    insert into workspace_members values ('${w}','${u}');
+    insert into projects (id,workspace_id,name) values ('${p}','${w}','Voorbeeld'), ('${f}','${foreign}','Ander');
+    set role authenticated; select set_config('request.jwt.claim.sub','${u}',false);
+  `);
+  const sql = "insert into tasks(workspace_id,project_id,title,workstream,import_key) values($1,$2,$3,'platform',$4) on conflict(workspace_id,import_key) do nothing returning id";
+  try {
+    expect((await db.query(sql,[w,p,"Kwaliteit",`tpl/${p}/quality`])).rows).toHaveLength(1);
+    await db.query("update tasks set status='afgerond' where import_key=$1",[`tpl/${p}/quality`]);
+    expect((await db.query(sql,[w,p,"Nieuwe titel",`tpl/${p}/quality`])).rows).toHaveLength(0);
+    expect((await db.query("select title,status::text from tasks where project_id=$1",[p])).rows).toEqual([{title:"Kwaliteit",status:"afgerond"}]);
+    await expect(db.query(sql,[w,f,"Fout",`tpl/${f}/quality`])).rejects.toThrow(/foreign key/);
+    await expect(db.query(sql,[foreign,f,"Fout",`tpl/${f}/quality`])).rejects.toThrow(/row-level security/);
+    expect((await db.query("select id from tasks where project_id=$1",[f])).rows).toHaveLength(0);
+  } finally { await db.exec("reset role"); }
+});
