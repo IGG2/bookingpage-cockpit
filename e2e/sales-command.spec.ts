@@ -65,3 +65,29 @@ test("reply suggestion requires a separate explicit save", async ({page,request}
   await page.getByRole("link",{name:/^Interesse ·/}).click();
   await expect(item.getByLabel("Reactielabel")).toHaveValue("interesse");
 });
+
+test("shared daily targets save, survive reload and reject invalid combinations",async({page,request})=>{
+  await reset(request,"demo");
+  for(const width of [375,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto("/vandaag");
+    await page.getByRole("button",{name:"Dagdoelen instellen"}).click();
+    await page.getByLabel("Eerste pitches (minimum)").fill("8");
+    await page.getByLabel("Eerste pitches (streefmaximum)").fill("5");
+    await page.getByRole("button",{name:"Doelen opslaan"}).click();
+    await expect(page.getByRole("alert").filter({hasText:"minimum"})).toBeVisible();
+    await page.getByLabel("Eerste pitches (minimum)").fill("3");
+    await page.getByLabel("Eerste pitches (streefmaximum)").fill("8");
+    await page.getByLabel("Opvolgingen",{exact:true}).fill("7");
+    await page.getByLabel("Warme leads",{exact:true}).fill("4");
+    await page.getByRole("button",{name:"Doelen opslaan"}).click();
+    await expect(page.getByText("Dagdoelen opgeslagen.",{exact:true})).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("sales-command")).toContainText("0 / 3–8");
+    await expect(page.getByTestId("sales-command").getByRole("link",{name:/Opvolgingen vastgelegd/})).toContainText("/ 7");
+    await expect(page.getByTestId("sales-command").getByRole("link",{name:/Warme leads benaderd/})).toContainText("/ 4");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button",{name:"Dagdoelen instellen"}).click();
+    await page.screenshot({path:`test-results/template-studio-daily-goals-${width}.png`,fullPage:true});
+  }
+});

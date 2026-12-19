@@ -1,0 +1,5 @@
+# Daily sales goals pilot
+
+Today shows shared workspace reporting targets (default 5–10 delivered first pitches, 5 registered followups, 3 warm leads contacted). The editor validates integer ranges on the server and SQL; it changes no metric, scheduler, cap, provider configuration or consent gate. All incoming responses must be reviewed; that rule is not configurable. Membership is the existing Cockpit model (all workspace members edit shared targets), with RLS and immutable workspace key. The demo uses its existing isolated in-memory repository and resets with the demo seed.
+
+The SQL is deliberately under supabase/pilot, not migrations. Supabase CLI is unavailable here; generate the versioned migration using the CLI in the approved staging environment, run advisors and validate REST upsert with authenticated members. Verify full backup and restore, run the migration and app in staging, obtain owner approval before any production change. Until the table/API is available, Today shows default goals and disables editing with a status notice. Rollback: revert app branch; do not delete persisted goals. No production migration or deployment from this PR.

@@ -1,6 +1,9 @@
 "use client";
 import { useOptimistic, useRef, useState, useTransition } from "react";
-import { addNoteAction, createGoalAction, setGoalCurrentAction, setRoutineAction } from "@/data/actions";
+import { addNoteAction, createGoalAction, setGoalCurrentAction, setRoutineAction, saveDailySalesGoalsAction } from "@/data/actions";
+
+import type { DailySalesGoals } from "@/lib/daily-sales-goals";
+import { PITCH_DAILY_LIMIT } from "@/lib/booking-pitch";
 
 const DAYS = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 
@@ -73,4 +76,37 @@ export function AddGoal({ defaultDeadline }: { defaultDeadline: string }) {
       )}
     </>
   );
+}
+
+export function DailySalesGoalsEditor({goals, available}: {goals: DailySalesGoals; available:boolean}) {
+  const [open,setOpen] = useState(false);
+  const [pending,start] = useTransition();
+  const [status,setStatus] = useState<{error:boolean;text:string}|null>(null);
+  const fields = [
+    {name:"pitch_min",label:"Eerste pitches (minimum)",max:PITCH_DAILY_LIMIT},
+    {name:"pitch_max",label:"Eerste pitches (streefmaximum)",max:PITCH_DAILY_LIMIT},
+    {name:"followups",label:"Opvolgingen",max:100},
+    {name:"warm_leads",label:"Warme leads",max:100},
+  ] as const;
+  if(!available) return <p className="text-xs text-muted" role="status">Instellingen tijdelijk niet beschikbaar — standaarddoelen worden getoond.</p>;
+  return <div className="space-y-2">
+    <button type="button" className="btn-ghost min-h-10 text-sm" aria-expanded={open} aria-controls="sales-goals-form" onClick={()=>{setOpen(!open);setStatus(null);}}>Dagdoelen instellen</button>
+    {open && <form id="sales-goals-form" className="card space-y-3" action={fd=>start(async()=>{
+      setStatus(null);
+      const input=Object.fromEntries(fields.map(f=>[f.name,Number(fd.get(f.name))]));
+      const result=await saveDailySalesGoalsAction(input);
+      if(result.ok){setStatus({error:false,text:"Dagdoelen opgeslagen."});setOpen(false);}
+      else setStatus({error:true,text:result.error});
+    })}>
+      <p className="text-xs text-muted">Gedeelde werkruimtedoelen voor het overzicht. Wijzigen verstuurt niets en verandert geen verzendlimieten. Alle binnengekomen reacties blijven te beoordelen.</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {fields.map(f=><label key={f.name} className="block text-sm">{f.label}<input className="input mt-1" name={f.name} type="number" required min={1} max={f.max} step={1} defaultValue={goals[f.name]} disabled={pending}/></label>)}
+      </div>
+      <div className="flex flex-wrap gap-2 justify-end">
+        <button type="button" className="btn-ghost" disabled={pending} onClick={()=>{setOpen(false);setStatus(null);}}>Annuleren</button>
+        <button type="submit" className="btn-primary" disabled={pending}>{pending?"Opslaan…":"Doelen opslaan"}</button>
+      </div>
+    </form>}
+    {status && <p role={status.error?"alert":"status"} className={status.error?"text-sm text-danger":"text-sm text-muted"}>{status.text}</p>}
+  </div>;
 }
