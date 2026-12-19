@@ -61,6 +61,7 @@ test("keten: intake → Vandaag → Pipeline-kaart → één contactmoment (ook 
   await expect(card).toContainText("Fictieve Barber Een");
 
   // Bestaande verzendwijze: WhatsApp klaarzetten (opent alleen een link), daarna vastleggen.
+  await card.getByRole("button", { name: "Communicatie", exact: true }).click();
   await card.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   await expect(card.getByRole("link", { name: "Open in WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5975550301\?text=/);
   await card.getByRole("button", { name: "Verstuurd? Contactmoment vastleggen" }).click();
@@ -81,6 +82,7 @@ test("keten: intake → Vandaag → Pipeline-kaart → één contactmoment (ook 
   await expect(page.getByTestId("werk-telling-vandaag")).toHaveText(String(vandaagVoor - 1));
   await page.getByTestId("werk-item").filter({ hasText: "Fictieve Barber Twee" }).getByRole("link").click();
   const card2 = page.getByTestId("pipeline-focus").locator("article");
+  await card2.getByRole("button", { name: "Communicatie", exact: true }).click();
   await card2.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   await card2.getByRole("button", { name: "Verstuurd? Contactmoment vastleggen" }).click();
   let dropped = false;

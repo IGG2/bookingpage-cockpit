@@ -78,6 +78,7 @@ test("mobiel: briefing bovenaan, binnen de breedte, acties aanklikbaar", async (
   expect(box.y).toBeLessThan(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const first = b.getByTestId("briefing-actie").first().getByRole("link");
+  await first.scrollIntoViewIfNeeded();
   const fb = (await first.boundingBox())!;
   expect(fb.x + fb.width).toBeLessThanOrEqual(375);
   expect(fb.height).toBeGreaterThanOrEqual(40);
@@ -93,6 +94,7 @@ test.describe("werkvoorraad en deadlines", () => {
     await expect(kaart.getByRole("heading")).toContainText("1 project");
     const werk = page.getByTestId("werkvoorraad");
     for (const naam of ["Salon Glow", "Coach Ray Fit", "Nails by Joy"]) await expect(werk.getByTestId("werk-item").filter({ hasText: naam })).toHaveCount(1);
+    await expect(werk.getByTestId("werk-item").filter({ hasText: "Nails by Joy" })).toContainText("Reactie beoordelen — niet benaderen");
   });
 
   test("klant buiten de eerste vijf van de briefing staat in de werkvoorraad en opent de juiste kaart", async ({ page, request }) => {

@@ -31,10 +31,12 @@ test("Wacht op reactie: oudste eerst, kleurcode, herinnering met één klik klaa
   await expect(list.locator("article")).toHaveCount(3);
   await expect(list.locator("article").first()).toContainText("Coach Ray Fit");
   await expect(card(page, "Spa Serene").getByTestId("wacht-badge")).toHaveText("Wacht 1 dag");
+  await card(page, "Spa Serene").getByTestId("kaart-acties").click();
   await expect(card(page, "Spa Serene").getByTestId("herinnering")).toHaveCount(0); // pas na 2 dagen
 
   const glow = card(page, "Salon Glow");
   await expect(glow.getByTestId("wacht-badge")).toHaveText("Wacht 4 dagen");
+  await glow.getByTestId("kaart-acties").click();
   await expect(glow.getByTestId("herinnering")).toContainText("4 dagen geen reactie");
   await expect(glow.getByRole("link", { name: "Concept openen in WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5975550190\?text=.*offerte/);
   // Concept openen legt niets vast; pas "Verstuurd? Herinnering vastleggen" doet dat en start de wachttijd opnieuw.
@@ -69,6 +71,7 @@ test("aanbetaling en openstaand saldo per deal; betaling vastleggen werkt het sa
   await reset(request, "demo");
   await page.goto("/pipeline?tab=saldo");
   const serene = card(page, "Spa Serene");
+  await serene.getByTestId("kaart-acties").click();
   await expect(serene.getByTestId("aanbetaling")).toHaveText(/SRD\s?1[.,]500/);
   await expect(serene.getByTestId("saldo")).toHaveText(/SRD\s?4[.,]500/);
   await serene.getByRole("button", { name: "Betaling vastleggen" }).click();
@@ -85,10 +88,12 @@ test("segment: filter op boekingssysteem en andere pitch; segment instellen per 
   await expect(page.locator("article")).toHaveCount(1);
   const bloom = card(page, "Studio Bloom");
   await expect(bloom.getByTestId("segment-badge")).toHaveText("Heeft al een systeem (eigen app)");
+  await bloom.getByTestId("kaart-acties").click();
   await expect(bloom.getByTestId("segment-aanpak")).toContainText("Pitch: overstappen of aanvullen");
 
   await page.getByTestId("segment-alle").click();
   const lux = card(page, "Lux Lashes");
+  await lux.getByTestId("kaart-acties").click();
   await expect(lux.getByTestId("segment-aanpak")).toContainText("Eerst uitzoeken");
   await lux.getByTestId("segment-aanpak").locator("summary").click();
   await lux.getByLabel("Boekingssysteem Lux Lashes").selectOption("geen");

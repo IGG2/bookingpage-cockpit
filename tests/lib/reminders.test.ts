@@ -49,3 +49,9 @@ test("concept gebruikt het oorspronkelijke kanaal en respecteert de WhatsApp-ins
   expect(reminderDraftLink("mail", contact, "Test")).toMatch(/^mailto:studio/);
   expect(reminderDraftLink("whatsapp", { ...contact, contact_whatsapp_ok: true }, "Test")).toMatch(/^https:\/\/wa.me\//);
 });
+
+test("een inkomende reactie krijgt bij identieke tijdstempel voorrang boven een uitgaand bericht", () => {
+  const at="2026-12-08T12:00:00Z";
+  expect(reminderState("benaderd",[t(at,"in"),t(at,"uit")],now)).toBeNull();
+  expect(reminderState("benaderd",[t(at,"uit"),t(at,"in")],now)).toBeNull();
+});
