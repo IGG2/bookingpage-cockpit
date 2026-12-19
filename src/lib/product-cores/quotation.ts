@@ -35,7 +35,9 @@ export function calculateEstimate(config: QuoteConfig, intake: Intake): Estimate
   const { quantities } = normalize(intake);
   if (Object.keys(quantities).some(k => !config.rules.some(r => r.id === k))) throw new Error("Onbekend intakeveld");
   const lines = [...config.rules].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(r => {
-    const quantity = Object.hasOwn(quantities, r.id) ? quantities[r.id] : 0;
+    const provided = Object.hasOwn(quantities, r.id);
+    if (!provided && r.minimum > 0) throw new Error("Verplicht intakeveld ontbreekt");
+    const quantity = provided ? quantities[r.id] : 0;
     if (!integer(quantity, r.minimum, r.maximum)) throw new Error("Ongeldige hoeveelheid");
     return { id: r.id, quantity, unitCents: r.unitCents };
   });

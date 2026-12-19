@@ -6,10 +6,15 @@ const estimate = () => createEstimate(config, [], intake, "quote-1").quote;
 const approve = () => approveQuote(config.businessId, [estimate()], "quote-1", 27000, "2027-01-15", "2027-01-12", "Fictieve inspectie");
 test("prijsregels en hoeveelheid begrensd, bedragen geheel en uit configuratie", () => {
   expect(calculateEstimate(config, intake)).toMatchObject({ cents: 27500, currency: "SRD" });
-  const invalidQuantities: Record<string, number>[] = [{ rooms: 0 }, { rooms: 11 }, { rooms: 2, extra: 2 }, { rooms: 1.2 }, { rooms: 2, invalid: 1 }];
+  const invalidQuantities: Record<string, number>[] = [{ rooms: 0 }, { rooms: 11 }, { rooms: 2, extra: 2 }, { rooms: 1.2 }];
   for (const quantities of invalidQuantities)
-    expect(() => calculateEstimate(config, { ...intake, quantities })).toThrow();
+    expect(() => calculateEstimate(config, { ...intake, quantities })).toThrow("Ongeldige hoeveelheid");
+  expect(() => calculateEstimate(config, { ...intake, quantities: { rooms: 2, invalid: 1 } })).toThrow("Onbekend intakeveld");
   expect(() => calculateEstimate({ ...config, baseCents: 1.5 }, intake)).toThrow("prijsconfiguratie");
+});
+test("positief minimum is verplicht; weglaten van optionele extra is geldig", () => {
+  expect(() => calculateEstimate(config, { ...intake, quantities: {} })).toThrow("Verplicht intakeveld ontbreekt");
+  expect(calculateEstimate(config, { ...intake, quantities: { rooms: 2 } })).toMatchObject({ cents: 20000 });
 });
 test("intake herhaling geeft vastgelegde indicatie, gewijzigde payload geweigerd", () => {
   const q = estimate();
@@ -28,8 +33,10 @@ test("expiratie, herhaalde acceptatie en terminale status", () => {
   const accepted = concludeQuote(config.businessId, [approved], approved.id, "accepted", "2027-01-15");
   expect(accepted.status).toBe("accepted");
   expect(concludeQuote(config.businessId, [accepted], accepted.id, "accepted", "2027-01-16")).toEqual(accepted);
-  expect(() => concludeQuote(config.businessId, [accepted], accepted.id, "declined", "2027-01-12")).toThrow();
+  expect(() => concludeQuote(config.businessId, [accepted], accepted.id, "declined", "2027-01-12")).toThrow("Alleen goedgekeurde offertes");
   expect(() => concludeQuote(config.businessId, [approved], approved.id, "accepted", "2027-01-16")).toThrow("geldigheid");
+  expect(() => concludeQuote(config.businessId, [approved], approved.id, "declined", "2027-01-16")).toThrow("geldigheid");
+  expect(() => concludeQuote(config.businessId, [approved], approved.id, "expired", "2027-01-15")).toThrow("geldigheid");
   expect(concludeQuote(config.businessId, [approved], approved.id, "expired", "2027-01-16").status).toBe("expired");
 });
 test("pipeline telt indicatie, geldige offertes en aanvaarde bedragen apart; tenantmismatch faalt", () => {
