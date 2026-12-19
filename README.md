@@ -8,7 +8,7 @@ Ontwerp: `docs/superpowers/specs/` · Bouwplan: `docs/superpowers/plans/`
 ## Meteen proberen (demo, zonder account)
 
 ```bash
-npm install
+npm ci
 COCKPIT_DEMO=1 npm run dev
 ```
 
@@ -80,10 +80,14 @@ Via **Opdrachten → Opdrachten importeren** kun je maximaal 200 opdrachten tege
 ## Ontwikkelen
 
 ```bash
-npx vitest run                     # rekenlogica, data-laag, migratie (PGlite), koppelingen
-npx playwright test --trace off    # schermen in demo-modus
+npm ci
+npm run check                      # lint, types en unit/data/migratietests
+npx playwright install chromium    # eenmalig lokaal; CI installeert systeembibliotheken
+npm run test:e2e                   # desktop + mobiele demo-regressies
 npm run build
 ```
+
+Ontwikkelafspraken: [AGENTS.md](AGENTS.md), [development process](docs/engineering/development-process.md), [quality & security](docs/engineering/quality-security.md), [productstandaarden](docs/engineering/product-standards.md) en [implementatieroadmap](docs/engineering/implementation-roadmap.md). De GitHub Actions-workflow draait uitsluitend met fictieve demo-configuratie; productiechecks en goedkeuring blijven afzonderlijk.
 
 Alle rekenlogica staat in `src/lib/` (pure functies, getest). Data via `src/data/`:
 één `Repo`-interface met een Supabase- en een in-memory (demo) implementatie.
