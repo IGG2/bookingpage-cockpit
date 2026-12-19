@@ -1,3 +1,4 @@
+import type { DailySalesGoals } from "@/lib/daily-sales-goals";
 import type { ProspectRow } from "@/lib/prospects";
 import type { Channel, Contact, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
@@ -33,6 +34,8 @@ export interface Repo {
   /** Trekt de actieve sleutel in en bewaart de hash van de nieuwe (max. één actief). */
   createIntakeKey(key: { hash: string; prefix: string; label: string }): Promise<void>;
   revokeIntakeKey(id: string): Promise<void>;
+  getDailySalesGoals(): Promise<DailySalesGoals>;
+  setDailySalesGoals(goals: DailySalesGoals): Promise<void>;
   listRoutine(): Promise<RoutineCheck[]>;
   /** Eén transactie: contactmoment + fase + vervolgactie. Dezelfde ref nogmaals = niets opnieuw (herhaald: true). */
   logContactMoment(m: ContactMoment): Promise<{ herhaald: boolean }>;

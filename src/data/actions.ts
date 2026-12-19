@@ -7,6 +7,7 @@ import { newIntakeToken } from "./intake";
 import { readProspectFile } from "./prospect-file";
 import * as svc from "./service";
 import { z } from "zod";
+import { DailySalesGoalsInput } from "@/lib/daily-sales-goals";
 
 const done = () => revalidatePath("/", "layout");
 
@@ -173,4 +174,15 @@ export async function updateContactSegmentAction(contactId: string, patch: z.inp
 export async function recordDealPaymentAction(dealId: string, input: Omit<z.input<typeof PaymentInput>, "deal_id" | "project_id">) {
   await (await getRepo()).insert("payments", PaymentInput.parse({ ...input, deal_id: dealId, project_id: null }));
   done();
+}
+
+/** Only reporting targets; the outreach worker and its hard limits are unchanged. */
+export async function saveDailySalesGoalsAction(input: unknown) {
+  const parsed = DailySalesGoalsInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Kies hele getallen binnen de grenzen; minimum mag niet hoger zijn dan maximum." };
+  try {
+    await (await getRepo()).setDailySalesGoals(parsed.data);
+    revalidatePath("/vandaag");
+    return { ok: true as const };
+  } catch { return { ok: false as const, error: "Doelen niet opgeslagen. Controleer of de instellingen beschikbaar zijn en probeer opnieuw." }; }
 }

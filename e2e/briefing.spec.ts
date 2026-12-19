@@ -22,7 +22,11 @@ test("briefing is alleen-lezen: geen knoppen of formulieren", async ({ page, req
   await page.goto("/vandaag");
   const b = page.getByTestId("dagbriefing");
   await expect(b.getByTestId("briefing-actie").first()).toBeVisible();
-  await expect(b.locator("button, form, input, select, textarea")).toHaveCount(0);
+  // The briefing itself is read-only; separate sales settings are interactive.
+  const card = b.getByTestId("briefing-card");
+  await expect(card.getByRole("heading", { name: "Dagbriefing" })).toBeVisible();
+  await expect(card.locator("button, form, input, select, textarea")).toHaveCount(0);
+  await expect(b.getByTestId("sales-command").getByRole("button", { name: "Dagdoelen instellen" })).toBeVisible();
 });
 
 test("opdracht-link opent de opdracht", async ({ page, request }) => {

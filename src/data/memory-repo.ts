@@ -1,3 +1,4 @@
+import { DEFAULT_DAILY_SALES_GOALS, DailySalesGoalsInput, type DailySalesGoals } from "@/lib/daily-sales-goals";
 import type { IntakeRun, RoutineCheck } from "@/lib/types";
 import type { IntakeReport } from "@/lib/intake";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
@@ -25,7 +26,11 @@ export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: 
 
 /** In-memory opslag voor demo-modus en tests. */
 export class MemoryRepo implements Repo {
+  private dailySalesGoals: DailySalesGoals = { ...DEFAULT_DAILY_SALES_GOALS };
   constructor(public store: Store = emptyStore()) {}
+
+  async getDailySalesGoals() { return { ...this.dailySalesGoals }; }
+  async setDailySalesGoals(goals: DailySalesGoals) { this.dailySalesGoals = DailySalesGoalsInput.parse(goals); }
 
   async list<T extends Table>(t: T) { return structuredClone(this.store[t]) as Tables[T][]; }
 

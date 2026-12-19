@@ -1,4 +1,5 @@
 import { agentDaySummary, loadOutreachAgent } from "@/data/outreach-agent";
+import { DEFAULT_DAILY_SALES_GOALS } from "@/lib/daily-sales-goals";
 import { PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
 import { inDailySalesWork, projectBlockages } from "@/lib/sales";
 import { reminderReady, salesDayMetrics, salesPlan, type PlanLane } from "@/lib/sales-command";
@@ -8,7 +9,7 @@ import { nl } from "date-fns/locale";
 import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
 import { Amount } from "@/components/finance/Amount";
-import { AddGoal, GoalStep, QuickNote, WeekRhythm } from "@/components/today/TodayClient";
+import { AddGoal, GoalStep, QuickNote, WeekRhythm, DailySalesGoalsEditor } from "@/components/today/TodayClient";
 import { monthPeriods } from "@/lib/finance";
 import { realizedIncome } from "@/lib/forecast";
 import { latestRate } from "@/lib/money";
@@ -40,7 +41,8 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const today = localDay(now);
   const todayDate = parseISO(today);
   const repo = await getRepo();
-  const [data, tasks, runs, keys] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys()]);
+  const [data, tasks, runs, keys, savedGoals] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys(), repo.getDailySalesGoals().catch(() => null)]);
+  const goals = savedGoals ?? DEFAULT_DAILY_SALES_GOALS;
   // Pending responses are review tasks, not outreach tasks; retain their direct card links in the legacy work list.
   const workDeals=data.deals.filter(d=>!d.wait?.giveUp && (d.temperature!=="stop"||d.replyPending))
     .map(d=>d.replyPending ? {...d,next_action:"Reactie beoordelen — niet benaderen",next_action_date:today} : d);
@@ -60,9 +62,9 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const laneShown=laneItems.slice(0,params.volledig==="1"?laneItems.length:lane==="persoonlijk"?5:10);
   const metrics = salesDayMetrics({deals:data.deals,touches:data.touchpoints,deliveries:agent?.deliveries??null},now);
   const objectives = [
-    {title:"Eerste pitches bezorgd",value:metrics.deliveredPitches,target:PITCH_MINIMUM,goal:`${PITCH_MINIMUM}–${PITCH_DAILY_LIMIT}`,href:"/outreach/agent"},
-    {title:"Opvolgingen vastgelegd",value:metrics.followups,target:5,goal:"5",href:"/pipeline?tab=wacht"},
-    {title:"Warme leads benaderd",value:metrics.warmContacted,target:3,goal:"3",href:"/pipeline?weergave=warm"},
+    {title:"Eerste pitches bezorgd",value:metrics.deliveredPitches,target:goals.pitch_min,goal:goals.pitch_min===goals.pitch_max?String(goals.pitch_min):`${goals.pitch_min}–${goals.pitch_max}`,href:"/outreach/agent"},
+    {title:"Opvolgingen vastgelegd",value:metrics.followups,target:goals.followups,goal:String(goals.followups),href:"/pipeline?tab=wacht"},
+    {title:"Warme leads benaderd",value:metrics.warmContacted,target:goals.warm_leads,goal:String(goals.warm_leads),href:"/pipeline?weergave=warm"},
     {title:"Reacties vandaag gelabeld",value:metrics.reviewedToday,target:metrics.repliesToday,goal:String(metrics.repliesToday),href:"/verkoop/reacties"},
   ];
   const blocked = new Set(projectBlockages(data.projects, tasks, now));
@@ -96,7 +98,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <section className="space-y-5" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
+      <section className="space-y-5" data-testid="dagbriefing" aria-label="Vandaag: overzicht">
         <header className="flex items-center gap-4 pb-1">
           <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
             <span className="text-[11px] font-semibold leading-none text-danger">{format(todayDate, "EEE", { locale: nl })}</span>
@@ -109,6 +111,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
         </header>
         <section className="space-y-3" data-testid="sales-command" aria-label="Dagelijkse verkoopdoelen">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Dagelijkse verkoopdoelen</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} {metrics.reviewBacklog===1?"reactie":"reacties"} te beoordelen</Link></div>
+          <DailySalesGoalsEditor goals={goals} available={savedGoals!==null} />
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {objectives.map(o=><Link href={o.href} key={o.title} className="card min-w-0 space-y-2 p-3 hover:border-accent/40">
               <p className="text-xs text-muted">{o.title}</p>
@@ -116,7 +119,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
               {o.target>0 && o.value!==null ? <div role="progressbar" aria-label={o.title} aria-valuemin={0} aria-valuemax={o.target} aria-valuenow={Math.min(o.value,o.target)} className="h-1.5 w-full overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-accent" style={{width:`${Math.min(100,Math.round(o.value/o.target*100))}%`}}/></div> : <p className="text-xs text-muted">{o.target===0?"Nieuwe reacties vandaag":"Bron niet beschikbaar"}</p>}
             </Link>)}
           </div>
-          <p className="text-xs text-muted">Voorlopige doelen. Eerste pitches van deze verzenddag tellen bij bevestigde bezorging; warme leads zijn volgens de huidige classificatie. Opvolgingen tellen bij registratie of bezorging. Concepten tellen niet mee. {!agent && "Verzendlog niet beschikbaar; opvolgingen zijn daarom alleen handmatige registraties."}</p>
+          <p className="text-xs text-muted">Eerste pitches van deze verzenddag tellen bij bevestigde bezorging; warme leads zijn volgens de huidige classificatie. Opvolgingen tellen bij registratie of bezorging. Concepten tellen niet mee. {!agent && "Verzendlog niet beschikbaar; opvolgingen zijn daarom alleen handmatige registraties."}</p>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card min-w-0 flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
           </div>
@@ -134,7 +137,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             <p className="text-sm font-medium">{!agent ? "Status tijdelijk niet beschikbaar"
               : !agent.ready ? "Wacht op WhatsApp Business" : agent.automatic ? "Verzending staat aan" : "Verzending gepauzeerd"}</p>
             {daily && <p className="mt-1 text-xs text-muted">{daily.accepted} aangenomen · {daily.delivered} bezorgd · {daily.replies} reacties</p>}
-            {agent && <p className="mt-1 text-xs text-muted">{agent.pitchReady} klaar · dagdoel {PITCH_MINIMUM}–{PITCH_DAILY_LIMIT} eerste pitches</p>}
+            {agent && <p className="mt-1 text-xs text-muted">{agent.pitchReady} klaar · agentbereik {PITCH_MINIMUM}–{PITCH_DAILY_LIMIT} eerste pitches</p>}
           </Link>
           <Link href="/pipeline?tab=wacht" className="card transition-colors hover:border-accent/40">
             <h2 className="card-title">Wachten op reactie</h2>
@@ -149,7 +152,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             </ul> : <p className="text-sm text-muted">Geen geblokkeerde of achterstallige projecten.</p>}
           </section>
         </div>
-        <div className="card">
+        <section className="card" data-testid="briefing-card" aria-labelledby="dagbriefing-titel">
           <h2 id="dagbriefing-titel" className="card-title">Dagbriefing</h2>
           <p className="text-sm" data-testid="briefing-samenvatting">{briefing.summary}</p>
           {(briefing.counts.overdueTasks > 0 || briefing.counts.blockedTasks > 0 || briefing.counts.followUps > 0) && (
@@ -176,7 +179,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             </ol>
           )}
           {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="text-accent hover:underline">opdrachten</Link> en <Link href="/pipeline" className="text-accent hover:underline">pipeline</Link>.</p>}
-        </div>
+        </section>
       </section>
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">

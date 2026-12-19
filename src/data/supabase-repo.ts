@@ -1,4 +1,5 @@
 import "server-only";
+import { DEFAULT_DAILY_SALES_GOALS, DailySalesGoalsInput, type DailySalesGoals } from "@/lib/daily-sales-goals";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IntakeRun } from "@/lib/types";
 import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
@@ -79,6 +80,13 @@ export class SupabaseRepo implements Repo {
     return this.check(await this.sb.from("intake_runs")
       .select("id, at, dag, ontvangen, nieuw, dubbel, limiet, overgeslagen, focus_bron, focus_wijk, focus_branche, bronproblemen, met_verslag")
       .eq("workspace_id", this.ws).order("at", { ascending: false }).limit(limit)) as IntakeRun[];
+  }
+  async getDailySalesGoals() {
+    const row = this.check(await this.sb.from("daily_sales_goals").select("pitch_min,pitch_max,followups,warm_leads").eq("workspace_id",this.ws).maybeSingle());
+    return row ? DailySalesGoalsInput.parse(row) : { ...DEFAULT_DAILY_SALES_GOALS };
+  }
+  async setDailySalesGoals(goals: DailySalesGoals) {
+    this.check(await this.sb.from("daily_sales_goals").upsert({ ...DailySalesGoalsInput.parse(goals), workspace_id:this.ws }, { onConflict:"workspace_id" }).select("workspace_id").single());
   }
   async listRoutine() {
     return this.check(await this.sb.from("routine_checks").select("date, done").eq("workspace_id", this.ws)) as { date: string; done: boolean }[];
