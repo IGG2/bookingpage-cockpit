@@ -98,7 +98,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <section className="space-y-5" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
+      <section className="space-y-5" data-testid="dagbriefing" aria-label="Vandaag: overzicht">
         <header className="flex items-center gap-4 pb-1">
           <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
             <span className="text-[11px] font-semibold leading-none text-danger">{format(todayDate, "EEE", { locale: nl })}</span>
@@ -152,7 +152,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             </ul> : <p className="text-sm text-muted">Geen geblokkeerde of achterstallige projecten.</p>}
           </section>
         </div>
-        <div className="card">
+        <section className="card" data-testid="briefing-card" aria-labelledby="dagbriefing-titel">
           <h2 id="dagbriefing-titel" className="card-title">Dagbriefing</h2>
           <p className="text-sm" data-testid="briefing-samenvatting">{briefing.summary}</p>
           {(briefing.counts.overdueTasks > 0 || briefing.counts.blockedTasks > 0 || briefing.counts.followUps > 0) && (
@@ -179,7 +179,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             </ol>
           )}
           {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="text-accent hover:underline">opdrachten</Link> en <Link href="/pipeline" className="text-accent hover:underline">pipeline</Link>.</p>}
-        </div>
+        </section>
       </section>
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
