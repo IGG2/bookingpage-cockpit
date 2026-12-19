@@ -21,6 +21,7 @@ function adapter(pool,afterLock){
     try{
       await client.query("begin");
       await client.query("set local statement_timeout='15s'");
+      await client.query("set local idle_in_transaction_session_timeout='20s'");
       const result=await work({
         exec:sql=>client.query(sql),
         query:async(sql,params)=>{
@@ -54,7 +55,10 @@ async function race(a,b){
     const second=b(adapter(poolB));
     secondResult=second.then(value=>({status:"fulfilled",value}),reason=>({status:"rejected",reason}));
     await waitBlocked();
-  }finally{release.resolve();}
+  }finally{
+    release.resolve();
+    await Promise.allSettled([firstResult,secondResult].filter(Boolean));
+  }
   return Promise.all([firstResult,secondResult]);
 }
 async function snapshot(domain,business=businessId){
@@ -107,12 +111,13 @@ test("real adapter quotation checks manager authorization and atomic audit",asyn
 test("locking revocation protocol blocks queued staff command after commit",async()=>{
   // Synthetic admin operation: acquire all tenant aggregate locks in stable domain
   // order before changing membership. This is a protocol test, not a live Admin API.
-  const client=await admin.connect();
   const before=await snapshot("quotation");
+  const client=await admin.connect();
   let pending;
   try{
     await client.query("begin");
     await client.query("set local statement_timeout='15s'");
+    await client.query("set local idle_in_transaction_session_timeout='20s'");
     await client.query("select domain from platform_pilot.aggregates where business_id=$1 order by domain for update",[businessId]);
     await client.query("update platform_pilot.memberships set active=false where business_id=$1 and user_id=$2",[businessId,staff]);
     pending=storeQuote(adapter(poolB),staffActor,{requestKey:"queued",quantities:{rooms:2}},"blocked").then(value=>({status:"fulfilled",value}),reason=>({status:"rejected",reason}));

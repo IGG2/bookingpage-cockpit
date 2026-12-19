@@ -43,3 +43,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 !.env.example
+
+# isolated PostgreSQL CI dependencies
+/tests/staging/node_modules/

@@ -5,6 +5,10 @@ on:
     paths:
       - 'supabase/pilot/0001_shared_data.sql'
       - 'tests/staging/**'
+      - 'src/lib/product-cores/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/stubs/server-only.ts'
       - '.github/workflows/shared-data-staging.yml'
 permissions:
   contents: read
