@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "plan",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push -f*)",
+      "Bash(gh pr merge *)",
+      "Bash(vercel *--prod*)",
+      "Bash(vercel promote *)",
+      "Bash(vercel rollback *)",
+      "Bash(supabase db push *)",
+      "Bash(supabase db reset *--linked*)",
+      "Bash(supabase migration up *--linked*)",
+      "Bash(supabase link *)",
+      "Bash(supabase projects create *)",
+      "Bash(supabase projects delete *)"
+    ]
+  }
+}

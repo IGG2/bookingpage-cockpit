@@ -1,0 +1,11 @@
+# Claude Code — Bookingpage.sr
+
+@AGENTS.md
+
+Use the shared engineering instructions above as the single source of truth. For role allocation, release gates and evidence format, see `docs/engineering/claude-collaboration.md`.
+
+Claude-specific workflow:
+- Confirm the isolated environment, task owner, base/head and acceptance criteria before edits. Start in plan mode; wait for approval to implement when the task or tools require it.
+- For one task use one owned branch. Do not edit another worker's branch or merge/deploy. Stop if the task needs real customer data, production access or an integration with secrets.
+- Use the explicit commands `/bookingpage-plan`, `/bookingpage-build`, `/bookingpage-review`, and `/bookingpage-handoff`. For an independent review, start a new session at the exact proposed revision; the optional bookingpage-reviewer agent is limited to static inspection.
+- Prefer Sonnet for routine development; choose Opus for complex architecture or sensitive reviews. Summarize decisions and evidence in Dutch. Do not mistake tool permissions or demo mode for an infrastructure security boundary.
