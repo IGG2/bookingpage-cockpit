@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { leadTemperature, reminderReady, replySuggestion, salesDayMetrics, salesPlan } from "@/lib/sales-command";
+import { contactOutreachHold, dealOutreachHold, pendingReply, leadTemperature, reminderReady, replySuggestion, salesDayMetrics, salesPlan } from "@/lib/sales-command";
 import type { Touchpoint } from "@/lib/types";
 
 const day="2026-12-19";
@@ -44,4 +44,31 @@ describe("sales command",()=>{
     expect(replySuggestion("Geen interesse").stop).toBe(true);
     expect(replySuggestion("Geen berichten meer").stop).toBe(true);
   });
+});
+
+it("keeps a reviewed decline while a newer reply is pending, prioritizes review and blocks re-enrollment",()=>{
+  const old=inTouch({id:"old",at:"2026-12-18T14:00:00Z",sales_outcome:"geen_interesse"});
+  const newer=inTouch({id:"new"});
+  expect(leadTemperature(lead,[old,newer])).toBe("stop");
+  expect(pendingReply(lead,[old,newer])).toBe(true);
+  expect(salesPlan([lead],[old,newer],day).personal[0].action).toContain("nog niet benaderen");
+  expect(contactOutreachHold("c1",[old,newer])).toBe("Reactie beoordelen");
+  expect(contactOutreachHold("c1",[old])).toBe("Geen interesse geregistreerd");
+  expect(replySuggestion("STOP!").stop).toBe(true);
+  expect(replySuggestion("WhatsApp-afmelding").stop).toBe(true);
+  const stop=inTouch({deal_id:null,note:"WhatsApp-afmelding",at:"2026-12-17T14:00:00Z"});
+  expect(contactOutreachHold("c1",[stop,inTouch({sales_outcome:"interesse"})])).toContain("Afmelding");
+  expect(leadTemperature(lead,[stop,inTouch({sales_outcome:"interesse"})])).toBe("stop");
+});
+
+it("puts exhausted warm deals into pause instead of suggesting another pitch",()=>{
+  const wait={days:4,level:"herinnering" as const,since:"2026-12-15T14:00:00Z",channel:"whatsapp" as const,reminders:2,giveUp:true};
+  expect(salesPlan([{...lead,wait}],[],day).items[0]).toMatchObject({lane:"wachten",action:"Pauze of afsluiting beoordelen"});
+});
+
+it("blocks selected declined deal even after a positive response to another deal",()=>{
+  const old=inTouch({id:"old",at:"2026-12-18T14:00:00Z",sales_outcome:"geen_interesse"});
+  const other=inTouch({id:"new",deal_id:"different",sales_outcome:"interesse"});
+  expect(contactOutreachHold("c1",[old,other])).toBeNull();
+  expect(dealOutreachHold(lead,[old,other])).toBe("Geen interesse geregistreerd");
 });

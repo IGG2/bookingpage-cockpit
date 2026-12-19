@@ -30,7 +30,8 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
   const [section, setSection] = useState<typeof sections[number]>("Overzicht");
   const [, start] = useTransition();
   const open = deal.stage !== "gewonnen" && deal.stage !== "verloren";
-  const overdue = open && deal.temperature!=="stop" && (!deal.next_action_date || deal.next_action_date < today);
+  const outreachHeld=deal.temperature==="stop"||deal.replyPending;
+  const overdue = open && !outreachHeld && (!deal.next_action_date || deal.next_action_date < today);
   const daysInStage = Math.max(0, differenceInCalendarDays(parseISO(today), parseISO(localDay(new Date(deal.stage_changed_at)))));
   const w = deal.wait;
 
@@ -54,14 +55,14 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
     <article id={deal.id} draggable={!focused && !expanded && !edit} onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
       data-stage={deal.stage} className="card min-w-0 rounded-[16px] p-3.5 text-sm space-y-3">
       <div className="flex justify-between gap-2">
-        <button className="flex items-center gap-2 text-left text-[15px] font-semibold tracking-[-0.015em] hover:text-accent" onClick={() => setEdit((v) => !v)}>
-          <i aria-hidden className={`size-2 shrink-0 rounded-full ${TAB_COLORS[deal.stage].dot}`} />{deal.contact_name}
+        <button className="flex min-w-0 items-center gap-2 text-left text-[15px] font-semibold tracking-[-0.015em] hover:text-accent" onClick={() => setEdit((v) => !v)}>
+          <i aria-hidden className={`size-2 shrink-0 rounded-full ${TAB_COLORS[deal.stage].dot}`} /><span className="min-w-0 break-all">{deal.contact_name}</span>
         </button>
         <span className="text-muted text-xs whitespace-nowrap tabular-nums">{deal.value_cents ? formatMoney({ cents: deal.value_cents, currency: deal.currency }) : "Waarde onbekend"}</span>
       </div>
       <p className="text-xs text-muted break-words">{[deal.contact_industry, deal.service && SERVICE_LABELS[deal.service]].filter(Boolean).join(" · ") || "Dienst nog te bepalen"}</p>
       <div className="flex flex-wrap gap-1" data-testid="status-badges">
-        <span className={`pill ${deal.temperature==="warm" ? "bg-gold/25! text-[#8a4b00]!" : ""}`}>{temperatures[deal.temperature]}</span>
+        <span className={`pill ${deal.temperature==="warm" ? "bg-gold/25! text-[#8a4b00]!" : ""}`}>{deal.optOut ? "Afmelding" : temperatures[deal.temperature]}</span>
         {deal.contact_priority && <span className="pill" data-testid="prio">Prio {deal.contact_priority}</span>}
         {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-sys-indigo/12! text-[#3634a3]!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
         {w && <span className={`pill ${WAIT_COLORS[w.level]}`} data-testid="wacht-badge">{w.days === 0 ? "Wacht op reactie · vandaag" : `Wacht ${w.days} ${w.days === 1 ? "dag" : "dagen"}`}{w.reminders ? ` · ${w.reminders}× herinnerd` : ""}</span>}
@@ -74,7 +75,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <div className="rounded-xl bg-bg px-3 py-2">
           <p className="text-xs font-medium text-muted">Volgende actie</p>
           <p className={`break-words font-medium ${overdue ? "text-danger" : ""}`} data-testid="volgende-actie">
-            {deal.temperature==="stop" ? "Niet benaderen" : deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
+            {deal.replyPending ? "Reactie beoordelen — niet benaderen" : deal.temperature==="stop" ? "Niet benaderen" : deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
           </p>
         </div>
       )}
@@ -98,10 +99,10 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button></div>
       </section>}
       {((focused && section==="Communicatie") || (!focused && expanded)) && <section className="space-y-3 border-t border-line pt-3" data-testid="kaart-communicatie">
-        {open && deal.temperature!=="stop" && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}
+        {open && !outreachHeld && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}
         {deal.contact_pitch && !focused && <p className="text-xs break-words text-muted">{deal.contact_pitch}</p>}
-        {open && deal.temperature!=="stop" && <ContactPlan deal={deal}/>}
-        {deal.temperature==="stop" && <p className="text-danger">Geen interesse geregistreerd; niet opnieuw benaderen.</p>}
+        {open && !outreachHeld && <ContactPlan deal={deal}/>}
+        {outreachHeld && <p className="text-danger">{deal.replyPending ? "Beoordeel eerst de ontvangen reactie." : deal.optOut ? "Afmelding geregistreerd of te controleren; niet benaderen." : "Geen interesse geregistreerd; niet opnieuw benaderen."} <Link href="/verkoop/reacties" className="underline">Reactie-inbox</Link></p>}
         {!focused && <DealMoneyPanel deal={deal}/>}
         {focused && <div className="space-y-2">
           <h2 className="font-semibold">Contacthistorie</h2>
@@ -126,7 +127,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Dealgegevens bewerken</button>
       </section>}
       {focused && section==="Automatisering" && <section className="space-y-3" data-testid="kaart-automatisering">
-        <p className="font-medium">{deal.temperature==="stop" ? "Geen automatische opvolging voorstellen" : reminderReady(deal,today) ? "Herinneringsconcept beschikbaar" : deal.next_action_date && deal.next_action_date>today ? `Opvolging gepland voor ${deal.next_action_date}` : "Volgende actie en voorwaarden controleren"}</p>
+        <p className="font-medium">{outreachHeld ? "Geen automatische opvolging voorstellen" : reminderReady(deal,today) ? "Herinneringsconcept beschikbaar" : deal.next_action_date && deal.next_action_date>today ? `Opvolging gepland voor ${deal.next_action_date}` : "Volgende actie en voorwaarden controleren"}</p>
         <p className="text-muted">Een concept verstuurt niets. Automatische verzending vereist een gekoppeld kanaal, toestemming en een actieve reeks. Controleer de actuele status in de agent.</p>
         <div className="flex flex-wrap gap-2"><Link href="/outreach/agent" className="btn-ghost">Agent beheren</Link><Link href="/verkoop/reacties" className="btn-ghost">Reactie-inbox</Link></div>
       </section>}

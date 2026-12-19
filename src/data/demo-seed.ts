@@ -43,7 +43,7 @@ export async function seedDemo(repo: MemoryRepo) {
   for (const [cid, ch, dir, n, rep] of [
     [glow, "whatsapp", "uit", -4, false], [joy, "instagram", "uit", -3, true], [joy, "instagram", "in", -2, false],
     [ray, "whatsapp", "uit", -6, false], [serene, "whatsapp", "uit", -1, false], [kev, "facebook", "uit", -20, true], [mama, "whatsapp", "uit", -30, true],
-  ] as const) await fixture(repo, "touchpoints", `${cid}:${ch}:${dir}:${n}`, { contact_id: cid, channel: ch, direction: dir, replied: rep, at: ts(n) });
+  ] as const) await fixture(repo, "touchpoints", `${cid}:${ch}:${dir}:${n}`, { contact_id: cid, channel: ch, direction: dir, replied: rep, at: ts(n), ...(cid===joy&&dir==="in" ? {note:"Ja graag"} : {}) });
 
   const pKev = await fixture(repo, "projects", "barber-kev", { deal_id: won.id, name: "Barber Kev", type: "booking", stage: "bouw", deadline: d(4), github_repo: "vercel/next.js" });
   const pMama = await fixture(repo, "projects", "mama-roti", { name: "Mama's Roti Shop", type: "bestel", stage: "live", live_url: "https://example.com" });

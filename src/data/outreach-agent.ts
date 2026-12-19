@@ -4,7 +4,7 @@ import { isDemo } from "@/lib/env";
 import { createServerSupabase, getWorkspaceId } from "@/lib/supabase/server";
 import { canPitchBooking } from "@/lib/booking-pitch";
 import { PITCH_ACCEPTED, PITCH_DELIVERED, type PitchDelivery, type PitchEnrollment } from "@/lib/sales";
-import { leadTemperature } from "@/lib/sales-command";
+import { dealOutreachHold, leadTemperature } from "@/lib/sales-command";
 import type { DashboardData } from "./service";
 import { localDay } from "@/lib/today";
 import { agentConfig, providerConfigured } from "@/integrations/whatsapp";
@@ -38,11 +38,13 @@ export async function loadOutreachAgent(input?: Pick<DashboardData, "contacts" |
   const open = deals.filter((deal) => deal.stage !== "gewonnen" && deal.stage !== "verloren");
   const leads = open.map((deal) => {
     const contact = index.get(deal.contact_id);
+    const temperature=leadTemperature({...deal,contact_priority:contact?.priority??null,contact_phase:contact?.source_phase??null},touches);
+    const hold=dealOutreachHold(deal,touches);
     return {
       id: deal.id, contactId: deal.contact_id, name: contact?.name ?? "Onbekend",
       phone: deal.outreach_channel && deal.outreach_channel !== "whatsapp" || contact?.whatsapp_ok === false ? null : contact?.phone_e164 ?? null,
-      next: deal.next_action, due: deal.next_action_date, warm: leadTemperature({...deal,contact_priority:contact?.priority??null,contact_phase:contact?.source_phase??null},touches)==="warm", industry: contact?.industry ?? null,
-      pitchCandidate: canPitchBooking(deal, contact, contacted.has(deal.contact_id)),
+      next: deal.next_action, due: deal.next_action_date, warm: temperature==="warm", temperature, hold, industry: contact?.industry ?? null,
+      pitchCandidate: !hold && canPitchBooking(deal, contact, contacted.has(deal.contact_id)),
       qualified: Boolean(contact?.pitch?.trim() && contact.source_url), pitch: contact?.pitch ?? null,
     };
   }).sort((a,b) => Number(b.warm)-Number(a.warm) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name, "nl"));

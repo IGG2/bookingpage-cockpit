@@ -1,7 +1,7 @@
 import { agentDaySummary, loadOutreachAgent } from "@/data/outreach-agent";
 import { PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
 import { inDailySalesWork, projectBlockages } from "@/lib/sales";
-import { latestTouch, reminderReady, salesDayMetrics, salesPlan, type PlanLane } from "@/lib/sales-command";
+import { reminderReady, salesDayMetrics, salesPlan, type PlanLane } from "@/lib/sales-command";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO, startOfISOWeek, subDays } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -41,7 +41,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const todayDate = parseISO(today);
   const repo = await getRepo();
   const [data, tasks, runs, keys] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys()]);
-  const queue = workQueue(data.deals.filter(d=>d.temperature!=="stop"), now);
+  const queue = workQueue(data.deals.filter(d=>d.temperature!=="stop" && !d.replyPending && !d.wait?.giveUp), now);
   const allWork = queue.filter(werk);
   const shownWork = werk === "alle" && params.volledig !== "1" ? allWork.slice(0, 10) : allWork;
   const rate = latestRate(data.rates, now);
@@ -49,8 +49,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const agent = await loadOutreachAgent(data, now).catch(() => null);
   const daily = agent ? agentDaySummary(agent) : null;
   const plan = salesPlan(data.deals.filter(d=>{
-    const latest=latestTouch(d,data.touchpoints);
-    return inDailySalesWork(d) || d.temperature==="warm" || d.temperature==="stop" || d.temperature==="later" || (latest?.direction==="in"&&!latest.sales_outcome);
+    return inDailySalesWork(d) || d.temperature==="warm" || d.temperature==="stop" || d.temperature==="later" || d.replyPending;
   }), data.touchpoints, today);
   const laneLabels: Record<PlanLane,string> = {persoonlijk:"Jouw acties",concept:"Concepten voorbereiden",onderzoek:"Onderzoek en kwalificatie",wachten:"Wachten / pauze"};
   const lane: PlanLane = params.lane && Object.prototype.hasOwnProperty.call(laneLabels,params.lane) ? params.lane as PlanLane : "persoonlijk";
@@ -65,7 +64,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   ];
   const blocked = new Set(projectBlockages(data.projects, tasks, now));
   const blockedProjects = data.projects.filter((project) => blocked.has(project.id));
-  const briefing = dailyBriefing({ deals: data.deals.filter(d=>d.temperature!=="stop" && inDailySalesWork(d)), projects: data.projects, tasks }, now);
+  const briefing = dailyBriefing({ deals: data.deals.filter(d=>d.temperature!=="stop" && !d.replyPending && !d.wait?.giveUp && inDailySalesWork(d)), projects: data.projects, tasks }, now);
   const allItems = todayItems(data.deals, data.projects, now);
   // Klantopvolging die al als actie in de briefing staat niet herhalen; deadlines en overige klanten blijven.
   // Klantopvolging staat volledig in de werkvoorraad; hier alleen projectdeadlines.
@@ -114,7 +113,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
               {o.target>0 && o.value!==null ? <div role="progressbar" aria-label={o.title} aria-valuemin={0} aria-valuemax={o.target} aria-valuenow={Math.min(o.value,o.target)} className="h-1.5 w-full overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-accent" style={{width:`${Math.min(100,Math.round(o.value/o.target*100))}%`}}/></div> : <p className="text-xs text-muted">{o.target===0?"Nieuwe reacties vandaag":"Bron niet beschikbaar"}</p>}
             </Link>)}
           </div>
-          <p className="text-xs text-muted">Voorlopige doelen. Pitches tellen alleen bij bezorging in de beschikbare logs; opvolgingen bij registratie of bezorging. Concepten tellen niet mee.</p>
+          <p className="text-xs text-muted">Voorlopige doelen. Eerste pitches van deze verzenddag tellen bij bevestigde bezorging; warme leads zijn volgens de huidige classificatie. Opvolgingen tellen bij registratie of bezorging. Concepten tellen niet mee. {!agent && "Verzendlog niet beschikbaar; opvolgingen zijn daarom alleen handmatige registraties."}</p>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card min-w-0 flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
           </div>

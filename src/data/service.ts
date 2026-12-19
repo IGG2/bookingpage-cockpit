@@ -3,7 +3,7 @@ import { classifyProspects, type ParsedProspects } from "@/lib/prospects";
 import { dealMoney } from "@/lib/deal-money";
 import { latestRate } from "@/lib/money";
 import { reminderState } from "@/lib/reminders";
-import { leadTemperature } from "@/lib/sales-command";
+import { hasContactOptOut, latestTouch, leadTemperature, pendingReply, relevantTouches } from "@/lib/sales-command";
 import { localDay } from "@/lib/today";
 import type { DealStage } from "@/lib/types";
 import type { Repo } from "./repo";
@@ -69,13 +69,8 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
     repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(),
   ]);
   const byId = new Map(contacts.map((c) => [c.id, c]));
-  const last = new Map<string, (typeof touchpoints)[number]>();
-  const lastOut = new Map<string, string>();
   const touchesBy = new Map<string, typeof touchpoints>();
   for (const t of touchpoints) {
-    const previous = last.get(t.contact_id);
-    if (!previous || Date.parse(t.at) > Date.parse(previous.at)) last.set(t.contact_id, t);
-    if (t.direction === "uit" && (!lastOut.has(t.contact_id) || t.at > lastOut.get(t.contact_id)!)) lastOut.set(t.contact_id, t.at);
     const history = touchesBy.get(t.contact_id) ?? [];
     history.push(t);
     touchesBy.set(t.contact_id, history);
@@ -85,9 +80,14 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
     contacts,
     deals: deals.map((d) => {
       const c = byId.get(d.contact_id);
+      const contactHistory = touchesBy.get(d.contact_id) ?? [];
+      const dealHistory = relevantTouches(d,contactHistory);
+      const lastOutgoing = dealHistory.filter(t=>t.direction==="uit").sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
+      const temperature=leadTemperature({...d,contact_priority:c?.priority??null,contact_phase:c?.source_phase??null},contactHistory);
+      const replyPending=pendingReply(d,contactHistory);
       return {
         ...d, contact_name: c?.name ?? "Onbekend", contact_industry: c?.industry ?? null,
-        temperature: leadTemperature({...d, contact_priority:c?.priority??null, contact_phase:c?.source_phase??null}, touchesBy.get(d.contact_id)??[]), last_touch_at: lastOut.get(d.contact_id) ?? null,
+        temperature, replyPending, optOut: hasContactOptOut(d.contact_id,contactHistory), last_touch_at: lastOutgoing?.at ?? null,
         contact_phone_e164: c?.phone_e164 ?? normalizePhone(c?.phone), contact_priority: c?.priority ?? null,
         contact_pitch: c?.pitch ?? null, contact_phase: c?.source_phase ?? null,
         contact_email: c?.email ?? null, contact_whatsapp_ok: c?.whatsapp_ok ?? null,
@@ -96,9 +96,9 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
         contact_origin: c?.origin ?? null, contact_location: c?.location ?? null,
         contact_booking_system: c?.booking_system ?? null, contact_booking_system_name: c?.booking_system_name ?? null,
         /** Kanaal van het laatste uitgaande contactmoment (voor "Benaderd via …"). */
-        contact_last_moment: last.get(d.contact_id) ?? null,
-        contact_last_out_channel: [...(touchesBy.get(d.contact_id) ?? [])].filter((t) => t.direction === "uit").sort((a, b) => b.at.localeCompare(a.at))[0]?.channel ?? null,
-        wait: reminderState(d.stage, touchesBy.get(d.contact_id) ?? [], now),
+        contact_last_moment: latestTouch(d,dealHistory) ?? null,
+        contact_last_out_channel: lastOutgoing?.channel ?? null,
+        wait: temperature==="stop"||replyPending ? null : reminderState(d.stage, dealHistory, now),
         money: dealMoney(d, payments, projects, rate),
       };
     }),

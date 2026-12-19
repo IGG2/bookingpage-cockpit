@@ -12,16 +12,42 @@ type Touch = Pick<Touchpoint,"id"|"contact_id"|"deal_id"|"at"|"direction"|"sales
 
 /** A touch explicitly assigned to another deal never changes this deal; legacy
  * unassigned contact history is shown as such and treated conservatively. */
-export const relevantTouches = (deal: Pick<Deal,"id"|"contact_id">, touches: readonly Touch[]) =>
+export const relevantTouches = <T extends Touch>(deal: Pick<Deal,"id"|"contact_id">, touches: readonly T[]) =>
   touches.filter(t=>t.contact_id===deal.contact_id && (t.deal_id===null || t.deal_id===deal.id));
-export function latestTouch(deal: Pick<Deal,"id"|"contact_id">, touches: readonly Touch[]) {
+export function latestTouch<T extends Touch>(deal: Pick<Deal,"id"|"contact_id">, touches: readonly T[]) {
   // Ties prefer inbound: never suggest a sequence over a possibly newer reply.
   return [...relevantTouches(deal,touches)].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at) || Number(b.direction==="in")-Number(a.direction==="in") || a.id.localeCompare(b.id))[0];
+}
+const byNewestInbound = (a: Touch,b: Touch) => Date.parse(b.at)-Date.parse(a.at)
+  || Number(!b.sales_outcome)-Number(!a.sales_outcome)
+  || Number(b.sales_outcome==="geen_interesse")-Number(a.sales_outcome==="geen_interesse")
+  || a.id.localeCompare(b.id);
+const optOutText = (note: string|null|undefined) => /^(?:stop[.!\s]*|whatsapp-afmelding)$/i.test((note??"").trim()) || /\b(afmelden|stop met|geen berichten meer|niet meer benaderen|unsubscribe)\b/i.test(note??"");
+export const hasContactOptOut = (contactId:string,touches:readonly Touch[]) =>
+  touches.some(t=>t.contact_id===contactId && t.direction==="in" && optOutText(t.note));
+export const pendingReply = (deal: Pick<Deal,"id"|"contact_id">, touches: readonly Touch[]) => {
+  const inbound=relevantTouches(deal,touches).filter(t=>t.direction==="in").sort(byNewestInbound)[0];
+  return !!inbound && !inbound.sales_outcome;
+};
+/** Automated enrollment is per contact, not per deal. Never restart an unreviewed or declined sequence. */
+export function contactOutreachHold(contactId:string,touches:readonly Touch[]): string|null {
+  if(hasContactOptOut(contactId,touches)) return "Afmelding geregistreerd of te controleren";
+  const inbound=touches.filter(t=>t.contact_id===contactId&&t.direction==="in").sort(byNewestInbound);
+  if(inbound[0]&&!inbound[0].sales_outcome) return "Reactie beoordelen";
+  const reviewed=inbound.find(t=>!!t.sales_outcome);
+  if(reviewed?.sales_outcome==="geen_interesse") return "Geen interesse geregistreerd";
+  if(reviewed?.sales_outcome==="later") return "Opvolgmoment persoonlijk beoordelen";
+  return null;
+}
+export function dealOutreachHold(deal: Pick<Deal,"id"|"contact_id">, touches:readonly Touch[]) {
+  return contactOutreachHold(deal.contact_id,touches)
+    ?? contactOutreachHold(deal.contact_id,relevantTouches(deal,touches));
 }
 export type LeadTemperature = "warm"|"koud"|"gesloten"|"later"|"stop";
 export function leadTemperature(deal: Pick<Lead,"id"|"contact_id"|"stage"|"contact_priority"|"contact_phase"|"demo_booked_on"|"demo_sent_on"|"quote_url">, touches: readonly Touch[]): LeadTemperature {
   if(!OPEN_SALES_STAGES.has(deal.stage)) return "gesloten";
-  const lastIn=[...relevantTouches(deal,touches)].filter(t=>t.direction==="in").sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||a.id.localeCompare(b.id))[0];
+  if(hasContactOptOut(deal.contact_id,touches)) return "stop";
+  const lastIn=relevantTouches(deal,touches).filter(t=>t.direction==="in"&&!!t.sales_outcome).sort(byNewestInbound)[0];
   if(lastIn?.sales_outcome==="geen_interesse") return "stop";
   if(lastIn?.sales_outcome==="later") return "later";
   if(lastIn?.sales_outcome==="interesse"||lastIn?.sales_outcome==="prijsvraag"||isWarmDeal(deal.stage)||deal.demo_booked_on||deal.demo_sent_on||deal.quote_url) return "warm";
@@ -32,8 +58,8 @@ export function leadTemperature(deal: Pick<Lead,"id"|"contact_id"|"stage"|"conta
 
 /** A dated promise takes precedence over a generic reminder. An open draft
  * is never permission to send. */
-export function reminderReady(deal: Pick<Lead,"stage"|"next_action_date"|"wait"> & {temperature?:LeadTemperature}, today:string) {
-  return deal.temperature!=="stop" && OPEN_SALES_STAGES.has(deal.stage) && (!deal.next_action_date || deal.next_action_date<=today) && reminderDue(deal.wait);
+export function reminderReady(deal: Pick<Lead,"stage"|"next_action_date"|"wait"> & {temperature?:LeadTemperature; replyPending?:boolean}, today:string) {
+  return !deal.replyPending && deal.temperature!=="stop" && !(deal.temperature==="later"&&!deal.next_action_date) && OPEN_SALES_STAGES.has(deal.stage) && (!deal.next_action_date || deal.next_action_date<=today) && reminderDue(deal.wait);
 }
 export type PlanLane="persoonlijk"|"concept"|"onderzoek"|"wachten";
 export type SalesPlanItem = {id:string; name:string; lane:PlanLane; reason:string; action:string; href:string; due:string|null; rank:number};
@@ -41,15 +67,16 @@ export function salesPlan(deals:readonly Lead[],touches:readonly Touch[],today:s
   const items:SalesPlanItem[]=[];
   for(const d of deals){
     if(!OPEN_SALES_STAGES.has(d.stage)) continue;
-    const temp=leadTemperature(d,touches), latest=latestTouch(d,touches);
+    const temp=leadTemperature(d,touches);
     const due=!d.next_action_date || d.next_action_date<=today;
-    const responsePending=latest?.direction==="in" && !latest.sales_outcome;
+    const responsePending=pendingReply(d,touches);
     let lane:PlanLane,reason:string,rank:number,action=d.next_action?.trim()||"Volgende stap bepalen";
-    if(temp==="stop"){lane="wachten";reason="Geen interesse geregistreerd";rank=90;action="Geen benadering voorstellen";}
-    else if(responsePending){lane="persoonlijk";reason="Laatste klantreactie te beoordelen";rank=0;action="Reactie beoordelen en vervolgactie vastleggen";}
+    if(responsePending){lane="persoonlijk";reason="Laatste klantreactie te beoordelen";rank=0;action="Reactie beoordelen; nog niet benaderen";}
+    else if(temp==="stop"){lane="wachten";reason="Geen interesse of afmelding geregistreerd";rank=90;action="Geen benadering voorstellen";}
     else if(!due){lane="wachten";reason="Op afgesproken datum";rank=80;}
+    else if(d.wait?.giveUp){lane="wachten";reason="Opvolgreeks bereikt limiet";rank=80;action="Pauze of afsluiting beoordelen";}
     else if(temp==="warm"||temp==="later"){lane="persoonlijk";reason=temp==="warm"?"Warme lead":d.next_action_date?"Afgesproken opvolgmoment":"Opvolgdatum nog niet vastgelegd";rank=10;if(temp==="later"&&!d.next_action_date)action="Opvolgdatum controleren en vastleggen";}
-    else if(reminderReady(d,today)){lane="concept";reason="Herinnering mogelijk na controle";rank=20;}
+    else if(reminderReady({...d,temperature:temp,replyPending:responsePending},today)){lane="concept";reason="Herinnering mogelijk na controle";rank=20;}
     else if(d.wait){lane="wachten";reason=d.wait.giveUp?"Opvolgreeks bereikt limiet":"Wacht op reactie";rank=80;action=d.wait.giveUp?"Pauze of afsluiting beoordelen":action;}
     else {lane="onderzoek";reason=d.contact_booking_system==="heeft"?"Bestaand systeem — passend aanbod bepalen":"Historie, kanaal en toestemming controleren";rank=30;action=d.next_action?.trim()||"Prospect kwalificeren";}
     items.push({id:d.id,name:d.contact_name,lane,reason,action,href:dealHref(d.id),due:d.next_action_date,rank});
@@ -83,7 +110,7 @@ export function salesDayMetrics(input:{deals:readonly Lead[];touches:readonly To
 export function replySuggestion(note:string|null|undefined):{outcome:SalesOutcome|null;action:string;stop:boolean}{
   const n=(note??"").toLocaleLowerCase("nl").trim();
   if(!n||/geverifieerd in whatsapp web|inkomend zakelijk bericht/.test(n))return {outcome:null,action:"Lees het originele bericht en kies een reactielabel.",stop:false};
-  if(/\b(afmelden|stop met|geen berichten meer|niet meer benaderen|unsubscribe)\b/.test(n))return {outcome:null,action:"Stop benadering; controleer en registreer de afmelding.",stop:true};
+  if(optOutText(n))return {outcome:null,action:"Stop benadering; controleer en registreer de afmelding.",stop:true};
   if(/\b(geen interesse|niet geïnteresseerd|niet geinteresseerd|no thanks|not interested)\b/.test(n))return {outcome:"geen_interesse",action:"Bevestig geen interesse en beëindig de reeks.",stop:true};
   const matches:SalesOutcome[]=[];
   if(/\b(wat kost|hoeveel kost|prijs|tarief|kosten|price)\b/.test(n))matches.push("prijsvraag");

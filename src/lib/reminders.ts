@@ -31,7 +31,7 @@ const OPEN_WAIT_STAGES: DealStage[] = ["benaderd", "gesprek", "demo", "offerte"]
  */
 export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direction" | "at" | "channel" | "note">[], now: Date, tz = TZ): WaitState | null {
   if (!OPEN_WAIT_STAGES.includes(stage) || touches.length === 0) return null;
-  const sorted = [...touches].sort((a, b) => a.at.localeCompare(b.at));
+  const sorted = [...touches].sort((a, b) => Date.parse(a.at)-Date.parse(b.at) || Number(a.direction==="in")-Number(b.direction==="in"));
   const last = sorted[sorted.length - 1];
   if (last.direction !== "uit") return null;
   const lastIn = sorted.findLastIndex((t) => t.direction === "in");

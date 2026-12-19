@@ -144,5 +144,14 @@ test("intake-run: nul nieuwe prospects wordt vastgelegd en is zichtbaar; sleutel
   const zero = runs.find((x) => x.ontvangen === 0)!;
   expect(zero).toMatchObject({ nieuw: 0, overgeslagen: 5, met_verslag: true, bronproblemen: [{ bron: "gids.example", reden: "niet_bereikbaar" }] });
   expect(runs.filter((x) => x.nieuw === 0)).toHaveLength(2);
-  expect(JSON.stringify(runs)).not.toContain("555");
+  const serialized = JSON.stringify(runs);
+  expect(serialized).not.toContain("+597 555-0101");
+  expect(serialized).not.toContain("+5975550101");
+  expect(serialized).not.toContain("Testsalon 1");
+  for(const run of runs) {
+    expect(run).not.toHaveProperty("phone");
+    expect(run).not.toHaveProperty("phone_e164");
+    expect(run).not.toHaveProperty("contact");
+    expect(run).not.toHaveProperty("key_hash");
+  }
 });

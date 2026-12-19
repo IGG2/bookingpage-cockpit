@@ -49,3 +49,19 @@ test("a fixture customer card link survives an independent demo reset", async ({
   await page.reload();
   await expect(page.getByTestId("pipeline-focus")).toContainText("Salon Glow");
 });
+
+test("reply suggestion requires a separate explicit save", async ({page,request})=>{
+  await reset(request,"demo");
+  await page.goto("/verkoop/reacties");
+  const item=page.locator("li",{hasText:"Nails by Joy"});
+  await expect(item.getByTestId("reactie-voorstel")).toContainText("Voorstel:");
+  await item.getByRole("button",{name:"Gebruik voorstel"}).click();
+  await expect(item.getByLabel("Reactielabel")).toHaveValue("interesse");
+  await page.reload();
+  await expect(item.getByLabel("Reactielabel")).toHaveValue("");
+  await item.getByRole("button",{name:"Gebruik voorstel"}).click();
+  await item.getByRole("button",{name:"Reactie opslaan"}).click();
+  await expect(item).toHaveCount(0);
+  await page.getByRole("link",{name:/^Interesse ·/}).click();
+  await expect(item.getByLabel("Reactielabel")).toHaveValue("interesse");
+});

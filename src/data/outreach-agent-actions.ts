@@ -6,7 +6,8 @@ import { getRepo } from "@/data";
 import { isDemo } from "@/lib/env";
 import { createServerSupabase, getWorkspaceId } from "@/lib/supabase/server";
 import { agentConfig, providerConfigured } from "@/integrations/whatsapp";
-import { canPitchBooking } from "@/lib/booking-pitch";
+import { dealOutreachHold } from "@/lib/sales-command";
+import { canPitchBooking, OUTREACH_ACTIVATION_APPROVED } from "@/lib/booking-pitch";
 import { localDay } from "@/lib/today";
 
 export type AgentFeedback = { message: string; error?: boolean };
@@ -21,7 +22,7 @@ export async function enrollOutreach(_: AgentFeedback, form: FormData): Promise<
   if (parsed.data.date < today) return { message: "Kies vandaag of een latere startdatum.", error: true };
   if (isDemo()) return { message: "De demomodus bewaart geen opvolgingen.", error: true };
   const repo = await getRepo();
-  const [contacts, deals, workspace] = await Promise.all([repo.list("contacts"),repo.list("deals"),getWorkspaceId()]);
+  const [contacts, deals, touches, workspace] = await Promise.all([repo.list("contacts"),repo.list("deals"),repo.list("touchpoints"),getWorkspaceId()]);
   const d = deals.find((deal) => deal.id === parsed.data.dealId);
   const contact = contacts.find((c) => c.id === d?.contact_id);
   const phone = contact?.phone_e164;
@@ -29,8 +30,11 @@ export async function enrollOutreach(_: AgentFeedback, form: FormData): Promise<
     return { message: "Kies een open deal met een beschikbaar WhatsApp-nummer en WhatsApp als contactkanaal.", error: true };
   }
 
+  const hold=dealOutreachHold(d,touches);
+  if (hold) return {message: `Niet ingepland: ${hold}.`,error:true};
+
   if (parsed.data.purpose === "booking_pitch") {
-    const contacted = (await repo.list("touchpoints")).some((t) => t.contact_id === contact.id && t.direction === "uit");
+    const contacted = touches.some((t) => t.contact_id === contact.id && t.direction === "uit");
     if (!contact.pitch?.trim() || !contact.source_url) return { message: "Leg eerst een aanhaakpunt en bron vast onder Koude leads.", error: true };
     if (!canPitchBooking(d, contact, contacted)) return { message: "Kies een geschikte prospect voor een eerste boekingssysteempitch.", error: true };
   }
@@ -62,7 +66,7 @@ export async function setAutomatic(form: FormData) {
   const ws = await getWorkspaceId();
   const config = agentConfig();
   const automatic = form.get("enabled") === "yes";
-  if (automatic && (config?.workspace !== ws || !providerConfigured(config))) return;
+  if (automatic && (!OUTREACH_ACTIVATION_APPROVED || config?.workspace !== ws || !providerConfigured(config))) return;
   const sb = await createServerSupabase();
   const { error } = await sb.from("outreach_agent_settings").upsert({ workspace_id: ws, automatic });
   if (error) throw new Error("Verzendinstelling opslaan mislukt.");
