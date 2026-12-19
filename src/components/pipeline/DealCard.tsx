@@ -30,7 +30,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
   const [section, setSection] = useState<typeof sections[number]>("Overzicht");
   const [, start] = useTransition();
   const open = deal.stage !== "gewonnen" && deal.stage !== "verloren";
-  const overdue = open && (!deal.next_action_date || deal.next_action_date < today);
+  const overdue = open && deal.temperature!=="stop" && (!deal.next_action_date || deal.next_action_date < today);
   const daysInStage = Math.max(0, differenceInCalendarDays(parseISO(today), parseISO(localDay(new Date(deal.stage_changed_at)))));
   const w = deal.wait;
 
@@ -74,7 +74,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <div className="rounded-xl bg-bg px-3 py-2">
           <p className="text-xs font-medium text-muted">Volgende actie</p>
           <p className={`break-words font-medium ${overdue ? "text-danger" : ""}`} data-testid="volgende-actie">
-            {deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
+            {deal.temperature==="stop" ? "Niet benaderen" : deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
           </p>
         </div>
       )}

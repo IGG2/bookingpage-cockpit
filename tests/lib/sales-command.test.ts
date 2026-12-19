@@ -30,6 +30,12 @@ describe("sales command",()=>{
     expect(metrics).toMatchObject({deliveredPitches:1,followups:0,warmContacted:0,repliesToday:1,reviewedToday:0,reviewBacklog:1});
     expect(salesDayMetrics({deals:[lead],touches:[],deliveries:null},new Date("2026-12-19T17:00:00Z")).deliveredPitches).toBeNull();
   });
+  it("does not qualify contact with another deal as warm outreach; later without a date needs scheduling",()=>{
+    const touches=[inTouch({deal_id:"other",direction:"uit"})];
+    const m=salesDayMetrics({deals:[lead],touches,deliveries:[]},new Date("2026-12-19T17:00:00Z"));
+    expect(m.warmContacted).toBe(0);
+    expect(salesPlan([{...lead,next_action_date:null}],[inTouch({sales_outcome:"later"})],day).personal[0].action).toContain("Opvolgdatum");
+  });
   it("suggests labels only for clear text, never from a placeholder or ambiguous question",()=>{
     expect(replySuggestion("Ja graag").outcome).toBe("interesse");
     expect(replySuggestion("Wat kost dit?").outcome).toBe("prijsvraag");

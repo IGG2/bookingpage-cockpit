@@ -48,7 +48,7 @@ export function salesPlan(deals:readonly Lead[],touches:readonly Touch[],today:s
     if(temp==="stop"){lane="wachten";reason="Geen interesse geregistreerd";rank=90;action="Geen benadering voorstellen";}
     else if(responsePending){lane="persoonlijk";reason="Laatste klantreactie te beoordelen";rank=0;action="Reactie beoordelen en vervolgactie vastleggen";}
     else if(!due){lane="wachten";reason="Op afgesproken datum";rank=80;}
-    else if(temp==="warm"||temp==="later"){lane="persoonlijk";reason=temp==="warm"?"Warme lead":"Afgesproken opvolgmoment";rank=10;}
+    else if(temp==="warm"||temp==="later"){lane="persoonlijk";reason=temp==="warm"?"Warme lead":d.next_action_date?"Afgesproken opvolgmoment":"Opvolgdatum nog niet vastgelegd";rank=10;if(temp==="later"&&!d.next_action_date)action="Opvolgdatum controleren en vastleggen";}
     else if(reminderReady(d,today)){lane="concept";reason="Herinnering mogelijk na controle";rank=20;}
     else if(d.wait){lane="wachten";reason=d.wait.giveUp?"Opvolgreeks bereikt limiet":"Wacht op reactie";rank=80;action=d.wait.giveUp?"Pauze of afsluiting beoordelen":action;}
     else {lane="onderzoek";reason=d.contact_booking_system==="heeft"?"Bestaand systeem — passend aanbod bepalen":"Historie, kanaal en toestemming controleren";rank=30;action=d.next_action?.trim()||"Prospect kwalificeren";}
@@ -65,14 +65,13 @@ export function salesPlan(deals:readonly Lead[],touches:readonly Touch[],today:s
 export function salesDayMetrics(input:{deals:readonly Lead[];touches:readonly Touch[];deliveries:readonly PitchDelivery[]|null},now:Date){
   const today=localDay(now);
   const touches=input.touches.filter(t=>localDay(new Date(t.at))===today);
-  const clients=new Set(touches.filter(t=>t.direction==="uit").map(t=>t.contact_id));
   const delivered=input.deliveries?.filter(d=>d.day===today && PITCH_DELIVERED.has(d.status));
   const followups=new Set(touches.filter(t=>t.direction==="uit"&&t.note?.startsWith(REMINDER_NOTE)).map(t=>t.contact_id));
   for(const d of delivered??[]) if(d.purpose==="followup")followups.add(d.contact_id);
   return {
     deliveredPitches:delivered===undefined?null:new Set(delivered.filter(d=>d.purpose==="booking_pitch").map(d=>d.contact_id)).size,
     followups:followups.size,
-    warmContacted:new Set(input.deals.filter(d=>clients.has(d.contact_id)&&leadTemperature(d,input.touches)==="warm").map(d=>d.contact_id)).size,
+    warmContacted:new Set(input.deals.filter(d=>relevantTouches(d,touches).some(t=>t.direction==="uit")&&leadTemperature(d,input.touches)==="warm").map(d=>d.contact_id)).size,
     repliesToday:touches.filter(t=>t.direction==="in").length,
     reviewedToday:touches.filter(t=>t.direction==="in"&&t.sales_outcome).length,
     reviewBacklog:input.touches.filter(t=>t.direction==="in"&&!t.sales_outcome).length,

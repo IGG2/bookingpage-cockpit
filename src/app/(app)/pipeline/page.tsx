@@ -42,7 +42,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     const c = contacts.get(d.contact_id);
     if (view === "nieuw" && !isNewDeal(d.stage)) return false;
     if (view === "warm" && d.temperature !== "warm") return false;
-    if (view === "opvolgen" && (!inDailySalesWork(d) || (!d.wait && !workBucket(d, currentDay)))) return false;
+    if (view === "opvolgen" && (d.temperature==="stop" || !inDailySalesWork(d) || (!d.wait && !workBucket(d, currentDay)))) return false;
     return matchesSalesSearch(q, [d.contact_name, c?.company, c?.industry, c?.booking_system_name, c?.location, c?.phone, c?.instagram])
       && (!kanaal || c?.source_channel === kanaal) && (!branche || c?.industry === branche)
       && (!prio || c?.priority === prio) && (!vandaag || todayIds.has(d.id));
