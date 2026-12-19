@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/vandaag$/);
-  await expect(page.getByRole("heading", { name: "Vandaag" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Vandaag:/ })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Hoofdmenu" });
   await expect(nav).toBeVisible();
   for (const label of ["Vandaag", "Verkoop", "Uitvoering", "Financiën"]) {
