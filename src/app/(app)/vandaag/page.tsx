@@ -41,7 +41,10 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const todayDate = parseISO(today);
   const repo = await getRepo();
   const [data, tasks, runs, keys] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys()]);
-  const queue = workQueue(data.deals.filter(d=>d.temperature!=="stop" && !d.replyPending && !d.wait?.giveUp), now);
+  // Pending responses are review tasks, not outreach tasks; retain their direct card links in the legacy work list.
+  const workDeals=data.deals.filter(d=>!d.wait?.giveUp && (d.temperature!=="stop"||d.replyPending))
+    .map(d=>d.replyPending ? {...d,next_action:"Reactie beoordelen — niet benaderen",next_action_date:today} : d);
+  const queue = workQueue(workDeals, now);
   const allWork = queue.filter(werk);
   const shownWork = werk === "alle" && params.volledig !== "1" ? allWork.slice(0, 10) : allWork;
   const rate = latestRate(data.rates, now);
@@ -64,7 +67,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   ];
   const blocked = new Set(projectBlockages(data.projects, tasks, now));
   const blockedProjects = data.projects.filter((project) => blocked.has(project.id));
-  const briefing = dailyBriefing({ deals: data.deals.filter(d=>d.temperature!=="stop" && !d.replyPending && !d.wait?.giveUp && inDailySalesWork(d)), projects: data.projects, tasks }, now);
+  const briefing = dailyBriefing({ deals: workDeals.filter(inDailySalesWork), projects: data.projects, tasks }, now);
   const allItems = todayItems(data.deals, data.projects, now);
   // Klantopvolging die al als actie in de briefing staat niet herhalen; deadlines en overige klanten blijven.
   // Klantopvolging staat volledig in de werkvoorraad; hier alleen projectdeadlines.
