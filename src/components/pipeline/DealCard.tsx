@@ -86,7 +86,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <button type="button" className="text-xs text-accent min-h-9" data-testid="kaart-acties" aria-expanded={expanded} onClick={() => setExpanded(v=>!v)}>{expanded ? "Acties verbergen" : "Contact en acties"}</button>
       </div>}
       {focused && <nav aria-label="Klantkaart onderdelen" className="flex flex-wrap gap-2 border-b border-line pb-3">
-        {sections.map(s=><button type="button" key={s} aria-pressed={section===s} onClick={()=>setSection(s)} className={`chip min-h-10 ${section===s?"chip-on":""}`}>{s}</button>)}
+        {sections.map(s=><button type="button" key={s} aria-pressed={section===s} onClick={()=>setSection(s)} className={`chip min-h-10 ${section===s?"bg-ink! text-white!":""}`}>{s}</button>)}
       </nav>}
       {focused && section==="Overzicht" && <section className="space-y-3" data-testid="klant-overzicht">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -94,8 +94,8 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
           <div className="rounded-xl bg-bg p-3"><p className="text-xs text-muted">Bronfase</p><p className="break-words">{deal.contact_phase || "Niet vastgelegd"}</p></div>
         </div>
         {deal.contact_pitch && <p className="break-words"><strong>Aanhaakpunt:</strong> {deal.contact_pitch}</p>}
-        <button type="button" className="btn-ghost" onClick={()=>setSection("Communicatie")}>Open communicatie</button>
-        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button>
+        <div className="flex flex-wrap gap-2"><button type="button" className="btn-ghost" onClick={()=>setSection("Communicatie")}>Open communicatie</button>
+        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button></div>
       </section>}
       {((focused && section==="Communicatie") || (!focused && expanded)) && <section className="space-y-3 border-t border-line pt-3" data-testid="kaart-communicatie">
         {open && deal.temperature!=="stop" && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}

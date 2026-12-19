@@ -19,8 +19,10 @@ test("daily goals, compact card and focused tabs stay usable on desktop and mobi
     await compact.getByRole("link",{name:"Klantkaart openen"}).click();
     const focus=page.getByTestId("pipeline-focus");
     await expect(focus.getByTestId("klant-overzicht")).toBeVisible();
+    await expect(focus.getByRole("button",{name:"Overzicht",exact:true})).toHaveAttribute("aria-pressed","true");
     await focus.getByRole("button",{name:"Communicatie",exact:true}).click();
     await expect(focus.getByText("Contacthistorie")).toBeVisible();
+    await expect(focus.getByRole("button",{name:"Communicatie",exact:true})).toHaveAttribute("aria-pressed","true");
     await expect(focus.getByTestId("contactaanpak")).toBeVisible();
     await focus.getByRole("button",{name:"Product",exact:true}).click();
     await expect(focus.getByTestId("kaart-product")).toContainText("Demo gedeeld");

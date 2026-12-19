@@ -106,17 +106,17 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
           </div>
         </header>
         <section className="space-y-3" data-testid="sales-command" aria-label="Dagelijkse verkoopdoelen">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Dagelijkse verkoopdoelen</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} reacties te beoordelen</Link></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Dagelijkse verkoopdoelen</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} {metrics.reviewBacklog===1?"reactie":"reacties"} te beoordelen</Link></div>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {objectives.map(o=><Link href={o.href} key={o.title} className="card min-w-0 space-y-2 p-3 hover:border-accent/40">
               <p className="text-xs text-muted">{o.title}</p>
-              <p className="text-xl font-semibold tabular-nums">{o.value ?? "–"} <span className="text-xs font-normal text-muted">/ {o.goal}</span></p>
-              <progress aria-label={o.title} className="h-1.5 w-full accent-accent" max={Math.max(1,o.target)} value={Math.min(o.value??0,o.target)}/>
+              <p className="text-xl font-semibold tabular-nums">{o.target===0 ? "Geen" : o.value ?? "–"} {o.target>0 && <span className="text-xs font-normal text-muted">/ {o.goal}</span>}</p>
+              {o.target>0 && o.value!==null ? <div role="progressbar" aria-label={o.title} aria-valuemin={0} aria-valuemax={o.target} aria-valuenow={Math.min(o.value,o.target)} className="h-1.5 w-full overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-accent" style={{width:`${Math.min(100,Math.round(o.value/o.target*100))}%`}}/></div> : <p className="text-xs text-muted">{o.target===0?"Nieuwe reacties vandaag":"Bron niet beschikbaar"}</p>}
             </Link>)}
           </div>
-          <p className="text-xs text-muted">Voorlopige dagdoelen. Pitches tellen alleen bij gemelde bezorging in de beschikbare verzendlogs; opvolgingen bij geregistreerde herinnering of bezorging. Geen concepten als verzonden tellen.</p>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
+          <p className="text-xs text-muted">Voorlopige doelen. Pitches tellen alleen bij bezorging in de beschikbare logs; opvolgingen bij registratie of bezorging. Concepten tellen niet mee.</p>
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+            {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card min-w-0 flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
           </div>
           <div className="card" id="verkoopacties">
             <h2 className="card-title">{lane==="persoonlijk"?"Jouw belangrijkste klantacties":laneLabels[lane]}</h2>
