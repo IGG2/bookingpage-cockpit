@@ -96,3 +96,6 @@ Alle rekenlogica staat in `src/lib/` (pure functies, getest). Data via `src/data
 
 - **Fase 2**: Chatwoot-inbox (WhatsApp Cloud API + mail), AI-samenvattingen, AI-vraagbalk, dagbriefing.
 - **Fase 3**: Instagram/Facebook/TikTok via Chatwoot, campagnecijfers, Cijfers-scherm.
+
+### Template Studio
+Via **Uitvoering → Templates**: versieerbare Booking-, Webshop- en Quotation-plannen, optionele Admin/Automation-uitbreidingen, fictieve interactieve flows, JSON-export en idempotente projectopdrachten. Zie [Template Studio](docs/engineering/template-studio.md). Dit maakt nog geen externe infrastructuur aan.

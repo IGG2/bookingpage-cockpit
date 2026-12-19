@@ -20,7 +20,7 @@ function Icon({ name, className = "" }: { name: string; className?: string }) {
 const ITEMS = [
   { href: "/vandaag", label: "Vandaag", icon: "vandaag", paths: ["/vandaag"] },
   { href: "/pipeline", label: "Verkoop", icon: "pipeline", paths: ["/pipeline", "/outreach", "/verkoop"] },
-  { href: "/projecten", label: "Uitvoering", icon: "projecten", paths: ["/projecten", "/opdrachten"] },
+  { href: "/projecten", label: "Uitvoering", icon: "projecten", paths: ["/projecten", "/opdrachten", "/templates"] },
   { href: "/financien", label: "Financiën", icon: "financien", paths: ["/financien"] },
 ];
 

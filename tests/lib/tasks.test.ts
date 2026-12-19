@@ -34,3 +34,12 @@ test("onmogelijke datums en bronlinks met een ongeschikt protocol worden geweige
   expect(TaskInput.safeParse({ ...task, source_url: "javascript:alert(1)" }).success).toBe(false);
   expect(TaskInput.safeParse({ ...task, due_date: "2026-12-11", source_url: "https://example.com/demo" }).success).toBe(true);
 });
+
+test("expliciet lege projectid wordt geweigerd en nooit opgeslagen", async () => {
+  const repo = new MemoryRepo();
+  const { tasks } = TaskImportInput.parse({ version: 1, tasks: [{ title: "Demo", workstream: "demos", import_key: "test/empty" }] });
+  await expect(repo.importTasks(tasks, "")).rejects.toThrow("Project niet gevonden");
+  expect(await repo.list("tasks")).toEqual([]);
+  expect(await repo.importTasks(tasks)).toBe(1);
+  expect(await repo.list("tasks")).toMatchObject([{ project_id: null }]);
+});

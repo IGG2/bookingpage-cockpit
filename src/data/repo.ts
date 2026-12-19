@@ -24,7 +24,8 @@ export interface Repo {
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
-  importTasks(tasks: ImportedTask[]): Promise<number>;
+  /** Idempotente batch; optionele projectbinding wordt server-side en door de samengestelde FK gecontroleerd. */
+  importTasks(tasks: ImportedTask[], projectId?: string): Promise<number>;
   /** Atomair: alle nieuwe contacten + deals of niets. Bestaande (nummer/bron-ID) worden alleen aangevuld. */
   importProspects(rows: ImportedProspect[]): Promise<ProspectImportResult>;
   /** Intakesleutels van deze werkruimte, zonder hash. */
