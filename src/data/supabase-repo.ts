@@ -39,8 +39,8 @@ export class SupabaseRepo implements Repo {
   async remove(t: Table, id: string) {
     this.check(await this.sb.from(t).delete().eq("workspace_id", this.ws).eq("id", id));
   }
-  async importTasks(tasks: ImportedTask[]) {
-    const rows = tasks.map((task) => ({ ...task, workspace_id: this.ws }));
+  async importTasks(tasks: ImportedTask[], projectId?: string) {
+    const rows = tasks.map((task) => ({ ...task, workspace_id: this.ws, ...(projectId ? { project_id: projectId } : {}) }));
     const inserted = this.check(await this.sb.from("tasks")
       .upsert(rows, { onConflict: "workspace_id,import_key", ignoreDuplicates: true }).select("id"));
     return inserted.length;

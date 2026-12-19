@@ -73,7 +73,7 @@ export const TaskInput = z.object({
 export const TaskImportInput = z.object({
   version: z.literal(1),
   tasks: z.array(TaskInput.omit({ project_id: true }).extend({
-    import_key: z.string().regex(/^[a-z0-9][a-z0-9/_-]{0,119}$/),
+    import_key: z.string().regex(/^[a-z0-9][a-z0-9/_-]{0,119}$/).refine(v => !v.startsWith("tpl/"), "Deze sleutel is gereserveerd voor Cockpit-templates."),
   })).min(1).max(200),
 });
 

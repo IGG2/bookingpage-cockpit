@@ -15,6 +15,7 @@ const sections = {
   Uitvoering: [
     { href: "/projecten", label: "Projecten" },
     { href: "/opdrachten", label: "Opdrachten" },
+    { href: "/templates", label: "Templates" },
   ],
 };
 
