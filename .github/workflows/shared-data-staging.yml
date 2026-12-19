@@ -4,17 +4,19 @@ on:
     branches: [feature/shared-data-pilot, main]
     paths:
       - 'supabase/pilot/0001_shared_data.sql'
-      - 'tests/staging/shared-data-postgres.sh'
+      - 'tests/staging/**'
       - '.github/workflows/shared-data-staging.yml'
 permissions:
   contents: read
 jobs:
   postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:6525076e7f52379c00944325cbe0c01d649cc01a505e24d9873b2a5199cadb30
+        ports:
+          - '5432/tcp'
         env:
           POSTGRES_PASSWORD: synthetic-pilot-ci-only
         options: >-
@@ -30,3 +32,13 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash tests/staging/shared-data-postgres.sh
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "26.x"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix tests/staging --ignore-scripts --no-audit --no-fund
+      - name: Actual productcore two-connection integration
+        env:
+          PILOT_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: npx vitest run --config tests/staging/vitest.config.mjs

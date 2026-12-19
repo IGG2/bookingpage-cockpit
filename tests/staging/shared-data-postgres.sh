@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Synthetic PostgreSQL container only. No DATABASE_URL, external host or service key.
 set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${CI:-}" == true ]] || { echo "Disposable GitHub CI service required"; exit 1; }
 : "${PG_CONTAINER:?CI PostgreSQL service container required}"
 [[ "$PG_CONTAINER" =~ ^[a-f0-9]{64}$ ]] || { echo "Expected disposable container id"; exit 1; }
-[[ "$(docker inspect --format '{{.Config.Image}}' "$PG_CONTAINER")" == "postgres:17" ]] || { echo "Unexpected test image"; exit 1; }
+[[ "$(docker inspect --format '{{.Config.Image}}' "$PG_CONTAINER")" == "postgres:17@sha256:6525076e7f52379c00944325cbe0c01d649cc01a505e24d9873b2a5199cadb30" ]] || { echo "Unexpected test image"; exit 1; }
 cd "$(dirname "$0")/../.."
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -116,4 +117,16 @@ snapshot() { db "$1" -Atc "select jsonb_build_object('businesses',(select jsonb_
 [[ "$(snapshot pilot_test)" == "$(snapshot pilot_restore)" ]]
 [[ "$(db pilot_restore -Atc "select count(*) from pg_class where relnamespace='platform_pilot'::regnamespace and relkind='r' and relrowsecurity")" == 4 ]]
 [[ "$(db pilot_restore -Atc "select count(*) from pg_policies where schemaname='platform_pilot'")" == 4 ]]
-echo "PASS: synthetic logical dump, fresh database restore, state/audit/RLS policy verification"
+for role in anon authenticated service_role; do
+  if db pilot_restore -c "set role $role; select * from platform_pilot.aggregates" > "$tmp/restore-denial.log" 2>&1; then echo "FAIL: restored $role access"; exit 1; fi
+  grep -qi 'permission denied' "$tmp/restore-denial.log"
+done
+db pilot_restore <<'SQL'
+begin;
+set local role platform_pilot_writer;
+select set_config('platform_pilot.actor_id','20000000-0000-0000-0000-000000000001',true),
+       set_config('platform_pilot.business_id','10000000-0000-0000-0000-000000000002',true);
+do $$ begin if exists(select 1 from platform_pilot.aggregates) then raise exception 'Restored forged tenant visible'; end if; end $$;
+rollback;
+SQL
+echo "PASS: synthetic logical dump, fresh database restore, state/audit/RLS policy and access verification"
