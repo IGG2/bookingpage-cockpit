@@ -6,7 +6,7 @@ Zes gespecialiseerde Claude Code-subagents werken samen aan Cockpit. Ze volgen a
 |---|---|---|---|
 | Software Engineer | `.claude/agents/software-engineer.md` | herbruikbare modules, logica, data, API, migraties | `src/`, `supabase/`, `tests/` |
 | Frontend & UX Specialist | `.claude/agents/frontend-ux-specialist.md` | schermen, componenten, responsive, toegankelijkheid | `src/app/`, `src/components/` |
-| Security Engineer | `.claude/agents/security-engineer.md` | autorisatie, RLS, kwetsbaarheden, gegevensbescherming | niets (alleen lezen en testen) |
+| Security Engineer | `.claude/agents/security-engineer.md` | autorisatie, RLS, kwetsbaarheden, gegevensbescherming | geen bestanden (geen Edit/Write; Bash alleen voor lezen, `git diff`, `npm audit` en tests — afgesproken in de instructies, niet technisch afgedwongen) |
 | QA Engineer | `.claude/agents/qa-engineer.md` | functionele, regressie- en e2e-tests | `tests/`, `e2e/` |
 | DevOps Engineer | `.claude/agents/devops-engineer.md` | builds, CI/CD, deploymentcontrole, foutanalyse | `.github/`, configuratie, `scripts/` |
 | Technical Writer | `.claude/agents/technical-writer.md` | technische docs, release notes, handleidingen | `docs/`, `README.md` |

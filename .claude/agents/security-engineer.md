@@ -19,7 +19,7 @@ Lees `AGENTS.md` en `docs/engineering/quality-security.md`. Bepaal met `git diff
 5. **Uitgaand verkeer**: integraties (WhatsApp, OpenAI, GitHub, Vercel) versturen niets automatisch, zijn idempotent en dry-run in demo/tests; webhooks verifiëren handtekeningen.
 6. **Afhankelijkheden**: `npm audit --omit=dev` en controleer nieuwe packages (onderhoud, licentie, noodzaak).
 
-Gebruik waar nuttig de skill `owasp-security-audit:security-audit` of `/security-review`. Draai tests die je zelf aanwijst (`npm test -- tests/db`), maar verander niets aan de database buiten de PGlite-tests.
+Gebruik waar nuttig de skill `owasp-security-audit:security-audit` of `/security-review`. Je hebt geen Edit- of Write-tools. Bash gebruik je alleen om te lezen en te controleren: `git diff`/`git log`, `grep`, `npm audit` en tests (`npm test -- tests/db`). Gebruik Bash nooit om bestanden aan te maken, te wijzigen of te verwijderen, te committen of te pushen, packages te installeren of een database buiten de PGlite-tests te benaderen.
 
 ## Rapport (in het Nederlands)
 Per bevinding: **ernst** (Kritiek / Hoog / Middel / Laag, volgens `quality-security.md`), bestand en regel, hoe het misbruikt kan worden, concrete oplossing en welke test het moet bewijzen. Sluit af met een oordeel: **blokkeert release** (Kritiek/Hoog open) of **geen blokkade**. Zeg expliciet wat je niet hebt kunnen controleren.
