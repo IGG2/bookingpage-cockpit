@@ -30,9 +30,19 @@ export class MemoryRepo implements Repo {
   async list<T extends Table>(t: T) { return structuredClone(this.store[t]) as Tables[T][]; }
 
   async insert<T extends Table>(t: T, row: NewRow<T>) {
+    return this.insertWithId(t, row, crypto.randomUUID());
+  }
+
+  /** Alleen voor vaste synthetische fixtures; normale inserts behouden een willekeurig ID. */
+  async insertFixture<T extends Table>(t: T, row: NewRow<T>, id: string) {
+    if (this.store[t].some(r => r.id === id)) throw new Error("Dubbel fixture-ID");
+    return this.insertWithId(t, row, id);
+  }
+
+  private async insertWithId<T extends Table>(t: T, row: NewRow<T>, id: string) {
     const stamp = STAMP[t];
     const now = new Date().toISOString();
-    const full = { ...DEFAULTS[t], ...(stamp ? { [stamp]: now } : {}), ...(t === "tasks" ? { updated_at: now } : {}), ...row, id: crypto.randomUUID() } as Tables[T];
+    const full = { ...DEFAULTS[t], ...(stamp ? { [stamp]: now } : {}), ...(t === "tasks" ? { updated_at: now } : {}), ...row, id } as Tables[T];
     if (t === "contacts") this.contactRules(full as Tables["contacts"]);
     if (t === "deals") this.wonRule(full as Tables["deals"], null);
     (this.store[t] as Tables[T][]).push(full);

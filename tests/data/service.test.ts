@@ -104,3 +104,17 @@ test("ingangsdatum: aanmaken in Nieuw/Prospects is exact, direct in latere fase 
   await repo.update("deals", b.id, { stage: "gesprek" });
   expect((await repo.list("deals")).find((x) => x.id === b.id)!.stage_since_estimated).toBe(false);
 });
+
+test("wachtstatus en contactkanaal zijn deal-specifiek; contactniveau-afmelding blokkeert alle deals", async () => {
+  const c=await repo.insert("contacts",{name:"Fictieve multi-deal"});
+  const a=await repo.insert("deals",{contact_id:c.id,stage:"benaderd"});
+  const b=await repo.insert("deals",{contact_id:c.id,stage:"gesprek"});
+  await repo.insert("touchpoints",{contact_id:c.id,deal_id:a.id,channel:"instagram",direction:"uit",at:"2026-12-05T12:00:00Z"});
+  await repo.insert("touchpoints",{contact_id:c.id,deal_id:b.id,channel:"mail",direction:"in",at:"2026-12-08T12:00:00Z"});
+  let ds=(await getDashboardData(repo,now)).deals;
+  expect(ds.find(d=>d.id===a.id)).toMatchObject({wait:{channel:"instagram",days:6},contact_last_out_channel:"instagram",replyPending:false});
+  expect(ds.find(d=>d.id===b.id)).toMatchObject({wait:null,contact_last_out_channel:null,replyPending:true});
+  await repo.insert("touchpoints",{contact_id:c.id,channel:"whatsapp",direction:"in",note:"WhatsApp-afmelding",at:"2026-12-09T12:00:00Z"});
+  ds=(await getDashboardData(repo,now)).deals;
+  expect(ds.every(d=>d.temperature==="stop"&&d.optOut&&d.wait===null)).toBe(true);
+});

@@ -7,6 +7,7 @@ import { loadOutreachAgent } from "@/data/outreach-agent";
 import { getDashboardData } from "@/data/service";
 import { bookingPitch } from "@/lib/booking-demos";
 import { coldLeadStep, COLD_LABELS, COLD_STEPS, matchesSalesSearch, type ColdStep } from "@/lib/sales";
+import { dealOutreachHold } from "@/lib/sales-command";
 import { dealHref } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function ColdLeadsPage({ searchParams }: { searchParams: Pr
     const contact = contacts.get(deal.contact_id);
     if (!contact || !matchesSalesSearch(query, [contact.name, contact.company, contact.industry, contact.location])) return [];
     const enrollment = enrollments.get(contact.id);
-    const blocked = contact.priority === "X" || uncertain.has(contact.id) || Boolean(contact.phone_e164 && agent.blocked.has(contact.phone_e164));
+    const blocked = Boolean(dealOutreachHold(deal,history.get(contact.id)??[])) || contact.priority === "X" || uncertain.has(contact.id) || Boolean(contact.phone_e164 && agent.blocked.has(contact.phone_e164));
     const classification = coldLeadStep(deal, contact, history.get(contact.id) ?? [], enrollment, blocked, agent.today);
     return classification ? [{ deal, contact, enrollment, classification }] : [];
   }).sort((a, b) => (a.contact.priority ?? "Z").localeCompare(b.contact.priority ?? "Z") || a.contact.name.localeCompare(b.contact.name, "nl"));

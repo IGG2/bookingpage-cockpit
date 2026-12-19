@@ -4,7 +4,7 @@ import { moveDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { TAB_COLORS, TAB_LABELS, type BoardTab } from "@/lib/board";
 import { formatMoney } from "@/lib/money";
-import { DEAL_STAGES, STAGE_LABELS, type DealStage } from "@/lib/types";
+import { DEAL_STAGES, STAGE_LABELS, type DealStage, type Touchpoint } from "@/lib/types";
 import { DealCard } from "./DealCard";
 
 type D = DashboardData["deals"][number];
@@ -59,7 +59,7 @@ export function DealGrid({ deals, today, tab }: { deals: D[]; today: string; tab
 }
 
 /** Eén kaart bovenaan geopend (vanuit de werkvoorraad of dagbriefing op Vandaag). */
-export function FocusCard({ deal, today }: { deal: D; today: string }) {
+export function FocusCard({ deal, today, history }: { deal: D; today: string; history: Touchpoint[] }) {
   const { view, onMove } = useMove([deal]);
-  return <div className="min-w-0">{view.map((d) => <DealCard key={d.id} deal={d} today={today} onMove={onMove} focused />)}</div>;
+  return <div className="min-w-0">{view.map((d) => <DealCard key={d.id} deal={d} today={today} onMove={onMove} focused history={history} />)}</div>;
 }
