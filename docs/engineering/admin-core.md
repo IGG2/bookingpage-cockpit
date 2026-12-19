@@ -1,0 +1,5 @@
+# Admin Core v0.1.0
+
+Reusable internal tenant role matrix: owner (configuration, users, release approval), admin (configuration, staff/viewers only), staff (operations), viewer (read). Missing/inactive identities are denied; mixed-tenant or duplicated membership snapshots fail closed. No self-role changes; only owners can appoint or revoke other elevated roles and an active owner remains. Owner release permission is a decision, not deployment. Membership decisions return audit metadata or a no-op on replay.
+
+No admin route, invitations, user creation, live auth changes or release action. The trusted server must resolve identity and target account, apply decisions under a tenant lock, verify tenant membership on each request, persist role and audit atomically and handle owner bootstrap/recovery separately. The active flag matches the shared-data pilot membership model; the persistence adapter still needs to be connected. Test stale sessions and concurrent owner transfers on staging before requesting release approval. Revert this PR for rollback.
