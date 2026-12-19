@@ -1,7 +1,7 @@
 import { agentDaySummary, loadOutreachAgent } from "@/data/outreach-agent";
 import { PITCH_DAILY_LIMIT, PITCH_MINIMUM } from "@/lib/booking-pitch";
 import { inDailySalesWork, projectBlockages } from "@/lib/sales";
-import { reminderDue } from "@/lib/reminders";
+import { reminderReady, salesDayMetrics, salesPlan, type PlanLane } from "@/lib/sales-command";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO, startOfISOWeek, subDays } from "date-fns";
 import { nl } from "date-fns/locale";
@@ -33,19 +33,33 @@ function dueLabel(i: WorkItem, today: string) {
   return `${n} ${n === 1 ? "dag" : "dagen"} te laat`;
 }
 
-export default async function VandaagPage({ searchParams }: { searchParams: Promise<{ werk?: string }> }) {
-  const werk = parseWorkFilter((await searchParams).werk);
+export default async function VandaagPage({ searchParams }: { searchParams: Promise<{ werk?: string; volledig?: string; lane?: string }> }) {
+  const params = await searchParams;
+  const werk = parseWorkFilter(params.werk);
   const now = new Date();
   const today = localDay(now);
   const todayDate = parseISO(today);
   const repo = await getRepo();
   const [data, tasks, runs, keys] = await Promise.all([getDashboardData(repo), repo.list("tasks"), repo.listIntakeRuns(), repo.listIntakeKeys()]);
   const queue = workQueue(data.deals, now);
-  const shownWork = queue.filter(werk);
+  const allWork = queue.filter(werk);
+  const shownWork = werk === "alle" && params.volledig !== "1" ? allWork.slice(0, 10) : allWork;
   const rate = latestRate(data.rates, now);
 
   const agent = await loadOutreachAgent(data, now).catch(() => null);
   const daily = agent ? agentDaySummary(agent) : null;
+  const plan = salesPlan(data.deals.filter(inDailySalesWork), data.touchpoints, today);
+  const laneLabels: Record<PlanLane,string> = {persoonlijk:"Jouw acties",concept:"Concepten voorbereiden",onderzoek:"Onderzoek en kwalificatie",wachten:"Wachten / pauze"};
+  const lane: PlanLane = params.lane && Object.prototype.hasOwnProperty.call(laneLabels,params.lane) ? params.lane as PlanLane : "persoonlijk";
+  const laneItems=plan.items.filter(i=>i.lane===lane);
+  const laneShown=laneItems.slice(0,params.volledig==="1"?laneItems.length:lane==="persoonlijk"?5:10);
+  const metrics = salesDayMetrics({deals:data.deals,touches:data.touchpoints,deliveries:agent?.deliveries??null},now);
+  const objectives = [
+    {title:"Eerste pitches bezorgd",value:metrics.deliveredPitches,target:PITCH_MINIMUM,goal:`${PITCH_MINIMUM}–${PITCH_DAILY_LIMIT}`,href:"/outreach/agent"},
+    {title:"Opvolgingen vastgelegd",value:metrics.followups,target:5,goal:"5",href:"/pipeline?tab=wacht"},
+    {title:"Warme leads benaderd",value:metrics.warmContacted,target:3,goal:"3",href:"/pipeline?weergave=warm"},
+    {title:"Reacties vandaag gelabeld",value:metrics.reviewedToday,target:metrics.repliesToday,goal:String(metrics.repliesToday),href:"/verkoop/reacties"},
+  ];
   const blocked = new Set(projectBlockages(data.projects, tasks, now));
   const blockedProjects = data.projects.filter((project) => blocked.has(project.id));
   const briefing = dailyBriefing({ deals: data.deals.filter(inDailySalesWork), projects: data.projects, tasks }, now);
@@ -70,7 +84,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const pipeToday = pipelineToday(data.deals, now);
   const openDeals = data.deals.filter((d) => d.stage !== "gewonnen" && d.stage !== "verloren");
   const waiting = openDeals.filter((d) => d.wait);
-  const remindersDue = waiting.filter((d) => reminderDue(d.wait));
+  const remindersDue = waiting.filter((d) => reminderReady(d,today));
   const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
   const notes = [...data.notes].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
@@ -88,6 +102,27 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             <h1 className="large-title"><span className="sr-only">Vandaag: </span>{greet(hour)}</h1>
           </div>
         </header>
+        <section className="space-y-3" data-testid="sales-command" aria-label="Dagelijkse verkoopdoelen">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Verkoopdoelen vandaag</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} reacties te beoordelen</Link></div>
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+            {objectives.map(o=><Link href={o.href} key={o.title} className="card min-w-0 space-y-2 p-3 hover:border-accent/40">
+              <p className="text-xs text-muted">{o.title}</p>
+              <p className="text-xl font-semibold tabular-nums">{o.value ?? "–"} <span className="text-xs font-normal text-muted">/ {o.goal}</span></p>
+              <progress aria-label={o.title} className="h-1.5 w-full accent-accent" max={Math.max(1,o.target)} value={Math.min(o.value??0,o.target)}/>
+            </Link>)}
+          </div>
+          <p className="text-xs text-muted">Voorlopige dagdoelen. Pitches tellen alleen bij gemelde bezorging in de beschikbare verzendlogs; opvolgingen bij geregistreerde herinnering of bezorging. Geen concepten als verzonden tellen.</p>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
+          </div>
+          <div className="card" id="verkoopacties">
+            <h2 className="card-title">{lane==="persoonlijk"?"Jouw belangrijkste klantacties":laneLabels[lane]}</h2>
+            {laneShown.length===0 ? <p className="text-sm text-muted">Geen acties in dit overzicht.</p> : <ul className="divide-y divide-line">
+              {laneShown.map(i=><li key={i.id} data-testid="sales-priority"><Link href={i.href} className="flex items-center justify-between gap-3 py-2 min-h-12 hover:text-accent"><span className="min-w-0"><strong className="block break-words text-sm">{i.name}</strong><span className="block break-words text-xs text-muted">{i.reason} · {i.action}</span></span><span aria-hidden>↗</span></Link></li>)}
+            </ul>}
+            {laneShown.length<laneItems.length && <Link className="btn-ghost mt-2" href={`/vandaag?lane=${lane}&volledig=1#verkoopacties`}>Bekijk alle {laneItems.length} acties</Link>}
+          </div>
+        </section>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Dagresultaat">
           <Link href="/outreach/agent" className="card transition-colors hover:border-accent/40">
             <h2 className="card-title">AI-opvolgagent</h2>
@@ -140,7 +175,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
-        <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{shownWork.length} {shownWork.length === 1 ? "deal" : "deals"}</span></h2>
+        <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{allWork.length} {allWork.length === 1 ? "deal" : "deals"}</span></h2>
         <nav className="flex flex-wrap gap-1.5 pb-2" aria-label="Werkvoorraad filteren">
           {WORK_FILTERS.map((f) => (
             <Link key={f} href={f === "alle" ? "/vandaag#werkvoorraad" : `/vandaag?werk=${f}#werkvoorraad`} scroll={false}
@@ -172,6 +207,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             ))}
           </ol>
         )}
+        {shownWork.length < allWork.length && <Link href="/vandaag?volledig=1#werkvoorraad" className="btn-ghost mt-3">Toon alle {allWork.length} deals</Link>}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

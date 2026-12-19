@@ -78,6 +78,7 @@ test("mobiel: briefing bovenaan, binnen de breedte, acties aanklikbaar", async (
   expect(box.y).toBeLessThan(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const first = b.getByTestId("briefing-actie").first().getByRole("link");
+  await first.scrollIntoViewIfNeeded();
   const fb = (await first.boundingBox())!;
   expect(fb.x + fb.width).toBeLessThanOrEqual(375);
   expect(fb.height).toBeGreaterThanOrEqual(40);

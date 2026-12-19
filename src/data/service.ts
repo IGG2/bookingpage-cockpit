@@ -3,6 +3,7 @@ import { classifyProspects, type ParsedProspects } from "@/lib/prospects";
 import { dealMoney } from "@/lib/deal-money";
 import { latestRate } from "@/lib/money";
 import { reminderState } from "@/lib/reminders";
+import { leadTemperature } from "@/lib/sales-command";
 import { localDay } from "@/lib/today";
 import type { DealStage } from "@/lib/types";
 import type { Repo } from "./repo";
@@ -85,7 +86,8 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
     deals: deals.map((d) => {
       const c = byId.get(d.contact_id);
       return {
-        ...d, contact_name: c?.name ?? "Onbekend", last_touch_at: lastOut.get(d.contact_id) ?? null,
+        ...d, contact_name: c?.name ?? "Onbekend", contact_industry: c?.industry ?? null,
+        temperature: leadTemperature({...d, contact_priority:c?.priority??null, contact_phase:c?.source_phase??null}, touchesBy.get(d.contact_id)??[]), last_touch_at: lastOut.get(d.contact_id) ?? null,
         contact_phone_e164: c?.phone_e164 ?? normalizePhone(c?.phone), contact_priority: c?.priority ?? null,
         contact_pitch: c?.pitch ?? null, contact_phase: c?.source_phase ?? null,
         contact_email: c?.email ?? null, contact_whatsapp_ok: c?.whatsapp_ok ?? null,

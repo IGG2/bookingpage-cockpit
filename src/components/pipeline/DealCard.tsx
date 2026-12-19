@@ -5,18 +5,29 @@ import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { formatMoney, parseAmount } from "@/lib/money";
+import { MilestoneForm, ResponseForm } from "@/components/outreach/SalesForms";
+import { reminderReady } from "@/lib/sales-command";
+import { formatInTimeZone } from "date-fns-tz";
+import { TZ } from "@/lib/today";
+import { SALES_OUTCOME_LABELS } from "@/lib/sales";
 import { ContactPlan } from "./ContactPlan";
 import { DealMoneyPanel } from "./DealMoneyPanel";
 import { ReminderPanel } from "./ReminderPanel";
 import { TAB_COLORS, WAIT_COLORS } from "@/lib/board";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { localDay } from "@/lib/today";
-import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType } from "@/lib/types";
+import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType, type Touchpoint } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
 
-export function DealCard({ deal, today, onMove, focused = false }: { deal: D; today: string; focused?: boolean; onMove: (id: string, s: DealStage) => void }) {
+const sections = ["Overzicht", "Communicatie", "Product", "Automatisering", "Financiën"] as const;
+const temperatures = {warm:"Warm", koud:"Koud", later:"Later", stop:"Geen interesse", gesloten:"Gesloten"};
+const safeLink = (url: string | null | undefined) => url && /^https?:\/\//i.test(url) ? url : null;
+
+export function DealCard({ deal, today, onMove, focused = false, history = [] }: { deal: D; today: string; focused?: boolean; history?: Touchpoint[]; onMove: (id: string, s: DealStage) => void }) {
   const [edit, setEdit] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [section, setSection] = useState<typeof sections[number]>("Overzicht");
   const [, start] = useTransition();
   const open = deal.stage !== "gewonnen" && deal.stage !== "verloren";
   const overdue = open && (!deal.next_action_date || deal.next_action_date < today);
@@ -40,15 +51,18 @@ export function DealCard({ deal, today, onMove, focused = false }: { deal: D; to
   }
 
   return (
-    <article id={deal.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
-      data-stage={deal.stage} className="card rounded-[16px] p-3.5 text-sm space-y-2.5 cursor-grab active:cursor-grabbing">
+    <article id={deal.id} draggable={!focused && !expanded && !edit} onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
+      data-stage={deal.stage} className="card min-w-0 rounded-[16px] p-3.5 text-sm space-y-3">
       <div className="flex justify-between gap-2">
         <button className="flex items-center gap-2 text-left text-[15px] font-semibold tracking-[-0.015em] hover:text-accent" onClick={() => setEdit((v) => !v)}>
           <i aria-hidden className={`size-2 shrink-0 rounded-full ${TAB_COLORS[deal.stage].dot}`} />{deal.contact_name}
         </button>
-        <span className="text-muted whitespace-nowrap tabular-nums">{formatMoney({ cents: deal.value_cents, currency: deal.currency })}</span>
+        <span className="text-muted text-xs whitespace-nowrap tabular-nums">{deal.value_cents ? formatMoney({ cents: deal.value_cents, currency: deal.currency }) : "Waarde onbekend"}</span>
       </div>
+      <p className="text-xs text-muted break-words">{[deal.contact_industry, deal.service && SERVICE_LABELS[deal.service]].filter(Boolean).join(" · ") || "Dienst nog te bepalen"}</p>
       <div className="flex flex-wrap gap-1" data-testid="status-badges">
+        <span className={`pill ${deal.temperature==="warm" ? "bg-gold/25! text-[#8a4b00]!" : ""}`}>{temperatures[deal.temperature]}</span>
+        {deal.contact_priority && <span className="pill" data-testid="prio">Prio {deal.contact_priority}</span>}
         {deal.stage === "benaderd" && deal.contact_last_out_channel && <span className="pill bg-sys-indigo/12! text-[#3634a3]!" data-testid="benaderd-via">via {CHANNEL_LABELS[deal.contact_last_out_channel]}</span>}
         {w && <span className={`pill ${WAIT_COLORS[w.level]}`} data-testid="wacht-badge">{w.days === 0 ? "Wacht op reactie · vandaag" : `Wacht ${w.days} ${w.days === 1 ? "dag" : "dagen"}`}{w.reminders ? ` · ${w.reminders}× herinnerd` : ""}</span>}
         {open && (deal.stage_since_estimated
@@ -56,26 +70,72 @@ export function DealCard({ deal, today, onMove, focused = false }: { deal: D; to
           : <span className="pill" title="Dagen in deze fase" data-testid="dagen-in-fase">{daysInStage}d in fase</span>)}
         {deal.contact_booking_system && <span className={`pill ${deal.contact_booking_system === "heeft" ? "bg-sys-purple/12! text-[#7a2a9e]!" : "bg-sys-blue/10! text-[#0058b8]!"}`} data-testid="segment-badge">{BOOKING_SYSTEM_LABELS[deal.contact_booking_system]}{deal.contact_booking_system_name ? ` (${deal.contact_booking_system_name})` : ""}</span>}
       </div>
-      {(deal.service || deal.contact_priority || deal.contact_phase) && (
-        <div className="flex flex-wrap gap-1">
-          {deal.contact_priority && <span className={`pill ${deal.contact_priority === "A" ? "bg-gold/25! text-[#8a4b00]!" : ""}`} data-testid="prio">Prio {deal.contact_priority}</span>}
-          {deal.service && <span className="pill">{SERVICE_LABELS[deal.service]}</span>}
-          {deal.contact_phase && <span className="pill text-muted">{deal.contact_phase}</span>}
-        </div>
-      )}
       {open && (
-        <p className={overdue ? "text-danger" : "text-muted"}>
-          {deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
-        </p>
+        <div className="rounded-xl bg-bg px-3 py-2">
+          <p className="text-xs font-medium text-muted">Volgende actie</p>
+          <p className={`break-words font-medium ${overdue ? "text-danger" : ""}`} data-testid="volgende-actie">
+            {deal.next_action_date ? `${deal.next_action ?? "Opvolgen"} · ${deal.next_action_date}` : "Geen volgende stap"}
+          </p>
+        </div>
       )}
       <select aria-label={`Fase van ${deal.contact_name}`} value={deal.stage} onChange={(e) => onMove(deal.id, e.target.value as DealStage)} className="input py-1">
         {DEAL_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
       </select>
-      {deal.contact_pitch && <p className="text-xs text-muted" title="Aanhaakpunt (intern)">💡 {deal.contact_pitch}</p>}
-      {!focused && <Link href={dealHref(deal.id)} className="block text-xs text-accent hover:underline">Klantkaart openen</Link>}
-      <DealMoneyPanel deal={deal} />
-      {open ? <ReminderPanel deal={deal} onMove={onMove} /> : null}
-      {open ? <ContactPlan deal={deal} /> : null}
+      {!focused && <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href={dealHref(deal.id)} className="text-xs font-medium text-accent hover:underline">Klantkaart openen</Link>
+        <button type="button" className="text-xs text-accent min-h-9" data-testid="kaart-acties" aria-expanded={expanded} onClick={() => setExpanded(v=>!v)}>{expanded ? "Acties verbergen" : "Contact en acties"}</button>
+      </div>}
+      {focused && <nav aria-label="Klantkaart onderdelen" className="flex flex-wrap gap-2 border-b border-line pb-3">
+        {sections.map(s=><button type="button" key={s} aria-pressed={section===s} onClick={()=>setSection(s)} className={`chip min-h-10 ${section===s?"chip-on":""}`}>{s}</button>)}
+      </nav>}
+      {focused && section==="Overzicht" && <section className="space-y-3" data-testid="klant-overzicht">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl bg-bg p-3"><p className="text-xs text-muted">Laatste contact</p><p>{history[0] ? formatInTimeZone(new Date(history[0].at),TZ,"dd-MM-yyyy HH:mm") : "Niet vastgelegd"}</p></div>
+          <div className="rounded-xl bg-bg p-3"><p className="text-xs text-muted">Bronfase</p><p className="break-words">{deal.contact_phase || "Niet vastgelegd"}</p></div>
+        </div>
+        {deal.contact_pitch && <p className="break-words"><strong>Aanhaakpunt:</strong> {deal.contact_pitch}</p>}
+        <button type="button" className="btn-ghost" onClick={()=>setSection("Communicatie")}>Open communicatie</button>
+        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button>
+      </section>}
+      {((focused && section==="Communicatie") || (!focused && expanded)) && <section className="space-y-3 border-t border-line pt-3" data-testid="kaart-communicatie">
+        {open && deal.temperature!=="stop" && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}
+        {deal.contact_pitch && !focused && <p className="text-xs break-words text-muted">{deal.contact_pitch}</p>}
+        {open && deal.temperature!=="stop" && <ContactPlan deal={deal}/>}
+        {deal.temperature==="stop" && <p className="text-danger">Geen interesse geregistreerd; niet opnieuw benaderen.</p>}
+        {!focused && <DealMoneyPanel deal={deal}/>}
+        {focused && <div className="space-y-2">
+          <h2 className="font-semibold">Contacthistorie</h2>
+          {history.length===0 ? <p className="text-muted">Nog geen contactmomenten vastgelegd.</p> : <ul className="divide-y divide-line">
+            {history.map(t=><li key={t.id} className="space-y-1 py-2">
+              <p className="text-xs text-muted">{t.direction==="in"?"Ontvangen":"Verstuurd"} · {CHANNEL_LABELS[t.channel]} · {formatInTimeZone(new Date(t.at),TZ,"dd-MM HH:mm")}{t.deal_id===null?" · Contactniveau":""}</p>
+              {t.note && <p className="break-words">{t.note}</p>}
+              {t.direction==="in" && (t.sales_outcome ? <p className="text-xs">{SALES_OUTCOME_LABELS[t.sales_outcome]}</p> : <ResponseForm touch={t}/>)}
+            </li>)}
+          </ul>}
+        </div>}
+      </section>}
+      {focused && section==="Product" && <section className="space-y-3" data-testid="kaart-product">
+        <p><strong>Dienst:</strong> {deal.service ? SERVICE_LABELS[deal.service] : "Nog te bepalen"}</p>
+        <p>Demo gedeeld: {deal.demo_sent_on ?? "Niet vastgelegd"}</p>
+        <p>Demo geboekt: {deal.demo_booked_on ?? "Niet vastgelegd"}</p>
+        <div className="flex flex-wrap gap-3">
+          {safeLink(deal.demo_url) && <a className="text-accent" href={safeLink(deal.demo_url)!} target="_blank" rel="noopener noreferrer">Open demo ↗</a>}
+          {safeLink(deal.quote_url) && <a className="text-accent" href={safeLink(deal.quote_url)!} target="_blank" rel="noopener noreferrer">Open offerte ↗</a>}
+        </div>
+        <MilestoneForm deal={deal}/>
+        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Dealgegevens bewerken</button>
+      </section>}
+      {focused && section==="Automatisering" && <section className="space-y-3" data-testid="kaart-automatisering">
+        <p className="font-medium">{deal.temperature==="stop" ? "Geen automatische opvolging voorstellen" : reminderReady(deal,today) ? "Herinneringsconcept beschikbaar" : deal.next_action_date && deal.next_action_date>today ? `Opvolging gepland voor ${deal.next_action_date}` : "Volgende actie en voorwaarden controleren"}</p>
+        <p className="text-muted">Een concept verstuurt niets. Automatische verzending vereist een gekoppeld kanaal, toestemming en een actieve reeks. Controleer de actuele status in de agent.</p>
+        <div className="flex flex-wrap gap-2"><Link href="/outreach/agent" className="btn-ghost">Agent beheren</Link><Link href="/verkoop/reacties" className="btn-ghost">Reactie-inbox</Link></div>
+      </section>}
+      {focused && section==="Financiën" && <section className="space-y-3" data-testid="kaart-financien">
+        <p><strong>Dealwaarde:</strong> {deal.value_cents ? formatMoney({cents:deal.value_cents,currency:deal.currency}) : "Nog niet vastgesteld"}</p>
+        <p>Slagingskans: {deal.probability}% · Verwachte sluitdatum: {deal.expected_close ?? "Niet vastgesteld"}</p>
+        <DealMoneyPanel deal={deal}/>
+        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Financiën bewerken</button>
+      </section>}
       {edit && (
         <form action={save} className="space-y-2 border-t border-line pt-2">
           <div className="grid grid-cols-3 gap-2">

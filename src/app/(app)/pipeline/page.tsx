@@ -1,4 +1,3 @@
-import { MilestoneForm } from "@/components/outreach/SalesForms";
 import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { getRepo } from "@/data";
@@ -11,10 +10,9 @@ import { QuickAddLead } from "@/components/pipeline/QuickAddLead";
 import { pipelineToday } from "@/lib/pipeline";
 import { PROSPECT_PRIORITIES } from "@/lib/prospects";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { isNewDeal, isWarmDeal, inDailySalesWork, matchesSalesSearch } from "@/lib/sales";
+import { isNewDeal, inDailySalesWork, matchesSalesSearch } from "@/lib/sales";
 import { workBucket } from "@/lib/werkvoorraad";
-import { localDay, TZ } from "@/lib/today";
-import { formatInTimeZone } from "date-fns-tz";
+import { localDay } from "@/lib/today";
 import { CHANNEL_LABELS, CHANNELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +41,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const deals = pipelineDeals.filter((d) => {
     const c = contacts.get(d.contact_id);
     if (view === "nieuw" && !isNewDeal(d.stage)) return false;
-    if (view === "warm" && !isWarmDeal(d.stage)) return false;
+    if (view === "warm" && d.temperature !== "warm") return false;
     if (view === "opvolgen" && (!inDailySalesWork(d) || (!d.wait && !workBucket(d, currentDay)))) return false;
     return matchesSalesSearch(q, [d.contact_name, c?.company, c?.industry, c?.booking_system_name, c?.location, c?.phone, c?.instagram])
       && (!kanaal || c?.source_channel === kanaal) && (!branche || c?.industry === branche)
@@ -80,23 +78,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             <Link href="/pipeline" className="chip min-h-9">Hele pipeline</Link>
           </nav>
         </header>
-        {focus ? <div className="grid items-start gap-4 lg:grid-cols-2">
-          <FocusCard deal={focus} today={currentDay} />
-          <section className="card space-y-3">
-            <h2 className="card-title">Contact, demo en offerte</h2>
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-muted">Laatste contact</dt><dd>{focus.contact_last_moment
-                ? `${CHANNEL_LABELS[focus.contact_last_moment.channel]} · ${formatInTimeZone(new Date(focus.contact_last_moment.at), TZ, "dd-MM-yyyy HH:mm")}`
-                : "Geen contactmoment vastgelegd"}</dd></div>
-              <div><dt className="text-muted">Volgende actie</dt><dd>{focus.next_action || "Nog te bepalen"}{focus.next_action_date && ` · ${focus.next_action_date}`}</dd></div>
-              <div><dt className="text-muted">Demo</dt><dd>{focus.demo_url ? <a href={focus.demo_url} target="_blank" rel="noopener noreferrer" className="text-accent">Demo openen</a> : "Geen link"}</dd>
-                {focus.demo_sent_on && <dd className="text-xs text-muted">Gedeeld: {focus.demo_sent_on}</dd>}
-                {focus.demo_booked_on && <dd className="text-xs text-muted">Geboekt: {focus.demo_booked_on}</dd>}</div>
-              <div><dt className="text-muted">Offerte</dt><dd>{focus.quote_url ? <a href={focus.quote_url} target="_blank" rel="noopener noreferrer" className="text-accent">Offerte openen</a> : "Geen link"}</dd></div>
-            </dl>
-            <MilestoneForm deal={focus} />
-          </section>
-        </div>
+        {focus ? <FocusCard deal={focus} today={currentDay}
+          history={data.touchpoints.filter(t=>t.contact_id===focus.contact_id && (t.deal_id===null||t.deal_id===focus.id)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
+        /> 
           : <p className="card text-sm text-muted">Deze deal bestaat niet (meer) in deze werkruimte.</p>}
       </div>
     );
@@ -137,7 +121,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         </EmptyState>
       ) : (
         <>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" aria-label="Filters">
+          <details className="rounded-xl border border-line bg-white px-3 py-2" open={kanaal || prio || branche ? true : undefined}>
+          <summary className="cursor-pointer text-sm font-medium">Filters {kanaal || prio || branche ? "(actief)" : ""}</summary>
+          <div className="flex flex-wrap gap-2 pb-1 pt-3" aria-label="Filters">
             <Link href={href("kanaal")} className={pill(!kanaal)}>Alle kanalen</Link>
             {CHANNELS.map((c) => (
               <Link key={c} href={href("kanaal", c)} className={pill(kanaal === c)}>{CHANNEL_LABELS[c]}</Link>
@@ -148,7 +134,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             {industries.map((i) => (
               <Link key={i} href={href("branche", branche === i ? undefined : i)} className={pill(branche === i)}>{i}</Link>
             ))}
-          </div>
+          </div></details>
           <PipelineOverview deals={segmented} allDeals={deals} rates={data.rates} tab={tab} segment={segment} showSegments={!activeSystems} href={go} />
           {segmented.length === 0 && <p className="card text-sm text-muted">Geen bedrijven voor deze selectie.</p>}
           {tab === "bord"            ? <Kanban deals={segmented} today={currentDay} />
