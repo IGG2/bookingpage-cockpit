@@ -106,7 +106,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
           </div>
         </header>
         <section className="space-y-3" data-testid="sales-command" aria-label="Dagelijkse verkoopdoelen">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Verkoopdoelen vandaag</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} reacties te beoordelen</Link></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Dagelijkse verkoopdoelen</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} reacties te beoordelen</Link></div>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {objectives.map(o=><Link href={o.href} key={o.title} className="card min-w-0 space-y-2 p-3 hover:border-accent/40">
               <p className="text-xs text-muted">{o.title}</p>
