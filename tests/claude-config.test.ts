@@ -22,13 +22,14 @@ describe("versioned Claude collaboration guardrails", () => {
     expect(permissions.allow ?? []).toEqual([]);
     expect(permissions.ask).toEqual(expect.arrayContaining(["Bash(git push *)", "Bash(gh pr create *)"]));
     expect(permissions.deny).toEqual(expect.arrayContaining([
-      "mcp__*", "Read(.env)", "Read(.env.*)", "Read(!.env.example)",
-      "Read(.npmrc)", "Read(.vercel/**)", "Read(~/.config/gh/**)",
+      "mcp__*", "Read(.env)", "Read(.env.*)", "Read(**/.env)", "Read(**/.env.*)", "Edit(**/.env.*)", "Read(**/*.pem)", "Edit(**/*.key)",
+      "Read(.npmrc)", "Read(.vercel/**)", "Read(**/.vercel/**)", "Read(**/.supabase/**)", "Read(~/.config/gh/**)",
       "Bash(gh pr merge *)", "Bash(gh pr review *)", "Bash(gh api *)",
       "Bash(vercel *)", "Bash(npx vercel *)", "Bash(supabase db push *)",
       "Bash(supabase functions deploy *)", "Bash(supabase secrets *)",
       "Bash(git push *--force*)", "Bash(git push *+*)", "Bash(git push *--delete*)",
     ]));
+    expect(permissions.deny.some((rule: string) => rule.includes("!.env.example"))).toBe(false);
   });
 
   it.each(["plan", "build", "review", "handoff"])("skill %s requires explicit invocation", (name) => {
