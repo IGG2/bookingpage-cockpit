@@ -87,7 +87,7 @@ npm run test:e2e                   # desktop + mobiele demo-regressies
 npm run build
 ```
 
-Ontwikkelafspraken: [AGENTS.md](AGENTS.md), [development process](docs/engineering/development-process.md), [quality & security](docs/engineering/quality-security.md), [productstandaarden](docs/engineering/product-standards.md) en [implementatieroadmap](docs/engineering/implementation-roadmap.md). De GitHub Actions-workflow draait uitsluitend met fictieve demo-configuratie; productiechecks en goedkeuring blijven afzonderlijk.
+Ontwikkelafspraken: [AGENTS.md](AGENTS.md), [agent-team](docs/engineering/agent-team.md), [development process](docs/engineering/development-process.md), [quality & security](docs/engineering/quality-security.md), [productstandaarden](docs/engineering/product-standards.md) en [implementatieroadmap](docs/engineering/implementation-roadmap.md). De GitHub Actions-workflow draait uitsluitend met fictieve demo-configuratie; productiechecks en goedkeuring blijven afzonderlijk.
 
 Alle rekenlogica staat in `src/lib/` (pure functies, getest). Data via `src/data/`:
 één `Repo`-interface met een Supabase- en een in-memory (demo) implementatie.
