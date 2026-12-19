@@ -1,7 +1,7 @@
 # Bookingpage product and infrastructure standard
 
 ## Canonical naming (new resources)
-Repository `bookingpage-<product>-core`; Vercel customer deployment `bp-<product>-<customer-slug>`; preview/demo `bp-demo-<customer-slug>`; platform database environment `bp-platform-production` and `bp-platform-staging` (only when capacity and isolation allow). Lowercase kebab-case, unique stable slugs. Existing names/domains are legacy aliases: do not rename, remove or repoint without dependency review and approval. Repository-to-deployment mapping belongs in the private owner inventory, not this public repo.
+Repository `bookingpage-<product>-core`; Vercel customer deployment `bp-<product>-<customer-slug>`; preview/demo `bp-demo-<product>-<customer-slug>`; platform database environment `bp-platform-production` and `bp-platform-staging` (only when capacity and isolation allow). Lowercase kebab-case, unique stable slugs. Existing names/domains are legacy aliases: do not rename, remove or repoint without dependency review and approval. Repository-to-deployment mapping belongs in the private owner inventory, not this public repo.
 
 ## Shared stack
 Next.js App Router + TypeScript, Tailwind and reusable UI; PostgreSQL/Supabase; server-side validation and auth; GitHub and Vercel; monitoring/error capture as enabled. Prefer existing code and compatible versions over forced upgrades. Track provider quotas, actual costs, ownership, classification (production/demo/internal/archive/unconfirmed) and migration status privately.

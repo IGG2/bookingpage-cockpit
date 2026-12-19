@@ -15,12 +15,12 @@ test("templates: configureer, exporteer en koppel opdrachten één keer", async 
   await page.getByLabel("Klantslug").fill("../ongeldig");
   await expect(page.getByRole("button", { name: "Download plan (JSON)" })).toBeDisabled();
   await page.getByLabel("Klantslug").fill("fictieve-salon");
-  await expect(page.getByText("bp-demo-fictieve-salon", { exact: true })).toBeVisible();
+  await expect(page.getByText("bp-demo-booking-fictieve-salon", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/template-studio-desktop.png", fullPage: true, animations: "disabled" });
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download plan (JSON)" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("bp-demo-fictieve-salon-plan.json");
+  expect(download.suggestedFilename()).toBe("bp-demo-booking-fictieve-salon-plan.json");
   const exported = JSON.parse(await readFile((await download.path())!, "utf-8"));
   expect(exported.mode).toBe("preview-plan");
   expect(exported.config.businessName).toBe("Fictieve Salon");

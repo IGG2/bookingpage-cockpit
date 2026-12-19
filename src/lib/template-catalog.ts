@@ -104,7 +104,7 @@ export function buildTemplatePlan(input: unknown) {
     config: { ...config, addOns, timezone: "America/Paramaribo" },
     proposed: {
       repository: `bookingpage-${template.id}-core`,
-      previewProject: `bp-demo-${config.slug}`,
+      previewProject: `bp-demo-${template.id}-${config.slug}`,
       productionProject: `bp-${template.id}-${config.slug}`,
     },
     modules: [...template.modules, ...addOns.map(id => ADD_ONS[id].name)],

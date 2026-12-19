@@ -11,7 +11,7 @@ test("alle templates hebben stabiele, unieke opdrachten, versie en preview-gates
   for (const template of TEMPLATE_IDS) {
     const plan = buildTemplatePlan({ ...config, template, addOns: [...ADD_ON_IDS] });
     expect(plan.template).toEqual({ id: template, version: "0.1.0" });
-    expect(plan.proposed).toEqual({ repository: `bookingpage-${template}-core`, previewProject: "bp-demo-example", productionProject: `bp-${template}-example` });
+    expect(plan.proposed).toEqual({ repository: `bookingpage-${template}-core`, previewProject: `bp-demo-${template}-example`, productionProject: `bp-${template}-example` });
     expect(new Set(plan.tasks.map(t => t.key)).size).toBe(plan.tasks.length);
     expect(plan.tasks.every(t => /^[a-z0-9-]+$/.test(t.key) && t.title.length <= 160 && t.next.length <= 500)).toBe(true);
     expect(plan.config.timezone).toBe("America/Paramaribo");
@@ -100,4 +100,9 @@ test("ongeautoriseerde, onverenigbare of onbevestigde aanvragen voegen niets toe
 
 test("algemene taakimport kan de template-sleutelruimte niet claimen", () => {
   expect(TaskImportInput.safeParse({ version: 1, tasks: [{ title: "T", workstream: "platform", import_key: "tpl/fake/quality" }] }).success).toBe(false);
+});
+
+test("gelijke klantslug in verschillende producttemplates geeft unieke previewnamen", () => {
+  const names = TEMPLATE_IDS.map(template => buildTemplatePlan({ ...config, template }).proposed.previewProject);
+  expect(new Set(names).size).toBe(TEMPLATE_IDS.length);
 });

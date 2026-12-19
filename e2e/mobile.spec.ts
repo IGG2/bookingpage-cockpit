@@ -30,7 +30,7 @@ test("mobiele templatebibliotheek: navigatie, configuratie en preview zonder hor
   await page.getByRole("button", { name: /^Quotation/ }).click();
   await page.getByLabel("Bedrijfsnaam").fill("Fictieve dienstverlener");
   await page.getByLabel("Klantslug").fill("fictieve-dienstverlener");
-  await expect(page.getByText("bp-demo-fictieve-dienstverlener", { exact: true })).toBeVisible();
+  await expect(page.getByText("bp-demo-quotation-fictieve-dienstverlener", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Bereken indicatie" }).click();
   await expect(page.getByRole("status")).toContainText("SRD 275,00");
   await page.screenshot({ path: "test-results/template-studio-mobile.png", fullPage: true, animations: "disabled" });

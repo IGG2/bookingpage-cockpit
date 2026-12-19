@@ -121,6 +121,7 @@ export function TemplateStudio({ projects }: { projects: ProjectOption[] }) {
       }}>{pending ? "Opdrachten toevoegen…" : "Voeg ontbrekende opdrachten toe"}</button>
       {result?.ok && <div role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 space-y-1">
         <p>{result.inserted} opdrachten toegevoegd, {result.skipped} al aanwezig.</p>
+        {result.refreshWarning && <p>Opgeslagen. Vernieuw de pagina wanneer de taken nog niet zichtbaar zijn.</p>}
         <Link className="font-medium underline" href={tasksHref({ project: result.projectId })}>Bekijk projectopdrachten</Link>
       </div>}
       {result && !result.ok && <p role="alert" className="text-danger text-sm">{result.error}</p>}

@@ -69,7 +69,7 @@ export class MemoryRepo implements Repo {
   }
 
   async importTasks(tasks: ImportedTask[], projectId?: string) {
-    if (projectId && !this.store.projects.some(p => p.id === projectId)) throw new Error("Project niet gevonden");
+    if (projectId !== undefined && !this.store.projects.some(p => p.id === projectId)) throw new Error("Project niet gevonden");
     const known = new Set(this.store.tasks.map((task) => task.import_key));
     const now = new Date().toISOString();
     const inserts: Tables["tasks"][] = [];
