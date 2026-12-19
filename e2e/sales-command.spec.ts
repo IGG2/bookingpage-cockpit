@@ -35,3 +35,17 @@ test("daily goals, compact card and focused tabs stay usable on desktop and mobi
     await page.screenshot({path:`test-results/template-studio-sales-card-${width}.png`,fullPage:true});
   }
 });
+
+test("a fixture customer card link survives an independent demo reset", async ({page,request})=>{
+  await reset(request,"demo");
+  await page.goto("/pipeline?tab=wacht");
+  const link=page.locator("article",{hasText:"Salon Glow"}).getByRole("link",{name:"Klantkaart openen"});
+  const href=await link.getAttribute("href");
+  expect(href).toMatch(/kaart=/);
+  await reset(request,"demo");
+  await page.goto(href!);
+  await expect(page.getByTestId("pipeline-focus").getByTestId("klant-overzicht")).toBeVisible();
+  await expect(page.getByTestId("pipeline-focus")).toContainText("Salon Glow");
+  await page.reload();
+  await expect(page.getByTestId("pipeline-focus")).toContainText("Salon Glow");
+});
