@@ -1,0 +1,62 @@
+import { expect, test } from "vitest";
+import { createOrder, priceCheckout, transitionOrder, updatePayment, type Checkout, type InventoryItem, type ShopConfig } from "@/lib/product-cores/webshop";
+const config: ShopConfig = { businessId: "shop-example", currency: "SRD", zones: [{ id: "zone-1", feeCents: 5000 }] };
+const inventory: InventoryItem[] = [{ businessId: config.businessId, sku: "sku-a", priceCents: 22500, stock: 4, published: true }, { businessId: config.businessId, sku: "sku-b", priceCents: 15000, stock: 2, published: true }];
+const checkout: Checkout = { requestKey: "request-1", method: "delivery", zoneId: "zone-1", lines: [{ sku: "sku-b", qty: 1 }, { sku: "sku-a", qty: 2 }], advancePaymentAccepted: true };
+const create = () => createOrder(config, inventory, [], checkout, "order-1");
+const reserved = () => inventory.map(p => ({ ...p, stock: p.stock - (p.sku === "sku-a" ? 2 : 1) }));
+test("serverprijzen, zonekosten, gehele centen en samenvoegen dubbele SKU", () => {
+  const totals = priceCheckout(config, inventory, { ...checkout, lines: [{ sku: "sku-a", qty: 1 }, { sku: "sku-b", qty: 1 }, { sku: "sku-a", qty: 1 }] });
+  expect(totals).toEqual({ lines: [{ sku: "sku-a", qty: 2, unitCents: 22500 }, { sku: "sku-b", qty: 1, unitCents: 15000 }], currency: "SRD", subtotalCents: 60000, feeCents: 5000, totalCents: 65000 });
+  expect(priceCheckout(config, inventory, { ...checkout, method: "pickup", zoneId: undefined }).totalCents).toBe(60000);
+  const manipulated = { ...checkout, lines: [{ sku: "sku-a", qty: 1, unitCents: 1 }] };
+  expect(priceCheckout(config, inventory, manipulated).subtotalCents).toBe(22500);
+});
+test("besteld worden reserveert voorraad zonder mutatie, retries herprijzen niet", () => {
+  const result = create();
+  expect(result.order).toMatchObject({ status: "pending_payment", payment: "unpaid", refundRequired: false });
+  expect(result.stockChanges).toEqual([{ sku: "sku-a", before: 4, after: 2 }, { sku: "sku-b", before: 2, after: 1 }]);
+  expect(inventory[0].stock).toBe(4);
+  const retry = createOrder(config, reserved().map(p => ({ ...p, priceCents: 1 })), [result.order], { ...checkout, lines: [...checkout.lines].reverse() }, "retry-unused");
+  expect(retry).toEqual({ order: result.order, stockChanges: [], repeated: true });
+  expect(() => createOrder(config, reserved(), [result.order], { ...checkout, method: "pickup", zoneId: undefined }, "new-id")).toThrow("Bestelsleutel");
+  expect(() => createOrder(config, reserved(), [result.order], { ...checkout, requestKey: "request-2", lines: [{ sku: "sku-a", qty: 3 }] }, "new-id")).toThrow("voorraad");
+});
+test("betaalbewijs is geen betaalbevestiging, betaalde order volgt toegestane fases", () => {
+  const { order } = create();
+  const proof = updatePayment(config.businessId, [order], order.id, "proof_received", false);
+  expect(proof.payment).toBe("proof_received");
+  expect(() => transitionOrder(config.businessId, reserved(), [proof], order.id, "preparing")).toThrow("Vooruitbetaling");
+  expect(() => updatePayment(config.businessId, [proof], order.id, "paid", false)).toThrow("bankcontrole");
+  const paid = updatePayment(config.businessId, [proof], order.id, "paid", true);
+  expect(() => updatePayment(config.businessId, [paid], order.id, "unpaid", false)).toThrow("definitief");
+  expect(() => transitionOrder(config.businessId, reserved(), [paid], order.id, "ready")).toThrow("statusovergang");
+  const prepping = transitionOrder(config.businessId, reserved(), [paid], paid.id, "preparing").order;
+  const ready = transitionOrder(config.businessId, reserved(), [prepping], paid.id, "ready").order;
+  const done = transitionOrder(config.businessId, reserved(), [ready], paid.id, "completed").order;
+  expect(done.status).toBe("completed");
+  expect(() => transitionOrder(config.businessId, reserved(), [done], paid.id, "cancelled", "voorbeeld")).toThrow("statusovergang");
+});
+test("annulering herstelt precies eenmaal en betaalde annulering vraagt handmatige refund", () => {
+  const { order } = create();
+  const paid = updatePayment(config.businessId, [order], order.id, "paid", true);
+  expect(() => transitionOrder(config.businessId, reserved(), [paid], paid.id, "cancelled", " ")).toThrow("reden");
+  const cancelled = transitionOrder(config.businessId, reserved(), [paid], paid.id, "cancelled", "fictieve reden");
+  expect(cancelled.order).toMatchObject({ status: "cancelled", refundRequired: true });
+  expect(cancelled.stockChanges).toEqual([{ sku: "sku-a", before: 2, after: 4 }, { sku: "sku-b", before: 1, after: 2 }]);
+  expect(transitionOrder(config.businessId, inventory, [cancelled.order], paid.id, "cancelled")).toEqual({ order: cancelled.order, stockChanges: [] });
+  expect(transitionOrder(config.businessId, reserved(), [order], order.id, "cancelled", "voorbeeld").order.refundRequired).toBe(false);
+});
+test("tenantmismatch faalt gesloten; ongeldig product, ongeldige aantallen en zone geweigerd", () => {
+  const { order } = create();
+  const foreign = { ...order, businessId: "other-shop" };
+  expect(() => priceCheckout(config, [{ ...inventory[0], businessId: "other-shop" }], checkout)).toThrow("werkruimte");
+  expect(() => createOrder(config, inventory, [foreign], checkout, "id")).toThrow("werkruimte");
+  expect(() => updatePayment(config.businessId, [foreign], foreign.id, "paid", true)).toThrow("werkruimte");
+  expect(() => transitionOrder(config.businessId, inventory, [foreign], foreign.id, "cancelled", "voorbeeld")).toThrow("werkruimte");
+  for (const qty of [0, -1, 0.5, NaN, 1001]) expect(() => priceCheckout(config, inventory, { ...checkout, lines: [{ sku: "sku-a", qty }] })).toThrow();
+  expect(() => priceCheckout(config, [{ ...inventory[0], published: false }, inventory[1]], checkout)).toThrow("niet beschikbaar");
+  expect(() => priceCheckout(config, inventory, { ...checkout, zoneId: "unknown" })).toThrow("bezorgzone");
+  expect(() => priceCheckout(config, inventory, { ...checkout, advancePaymentAccepted: false })).toThrow("Ongeldige bestelling");
+  expect(() => priceCheckout(config, [{ ...inventory[0], priceCents: 1.5 }, inventory[1]], checkout)).toThrow("voorraadgegevens");
+});

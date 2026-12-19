@@ -1,0 +1,14 @@
+# Webshop Core v0.1.0 — reusable commerce domain
+
+Generic domain contract in `src/lib/product-cores/webshop.ts`, based on reviewed owned webshop source behavior: trusted variant prices, integer minor units, zone-based delivery/pickup, idempotent reservation, separate proof/payment status, paid-only fulfillment and stock return exactly once upon cancellation with manual-refund flag. No customer-specific data, assets, account IDs or database details have been transferred.
+
+## Contract
+- Tenant-scoped inventory snapshot (SKU, published state, authoritative integer price, available stock). Bounded positive quantities, merged repeated lines, stable SKU ordering. Delivery requires a configured zone; pickup has zero delivery fee. Accepted advance payment required. This core does not collect money, customer addresses or evidence uploads.
+- Order is an immutable price/currency snapshot with an idempotency key and normalized request. Retry with the same payload returns the prior order without reservation or repricing; a changed request with that key fails. Stock changes are explicit before/after values, not actual database mutations.
+- Payment: proof is separate from paid; marking paid requires an explicit verified-bank-check input supplied by an authorized operator. No provider call. Fulfillment: pending → preparing → ready → completed, only when paid. Cancellation for open orders requires a reason, restores reserved quantities once, and flags manually required refund if paid. Completed/cancelled cannot reopen.
+- Foreign tenant state fails closed. Callers must scope trusted data and authorize access; this is not RLS/authentication.
+
+## Mandatory next gate (not implemented here)
+Server adapter validates identity/roles, checkout/address schema, catalog/discount eligibility, stable receipt/ownership token, method/zone pricing, and consent; fetches trusted tenant rows. Database enforces scoped unique idempotency key and FK/RLS. A single atomic transaction locks SKU rows in consistent order, rechecks (including request key), creates order and stock changes; cancellation restores exactly once under concurrent/replayed requests. Conditional updates and audit event in the same transaction. Payment confirmation, proof, rejection, refund reconciliation and reservations/expiry must be enforced through authorized server-side commands; no real payment or outbound messaging in automated tests. Add negative tenant/access, oversell, concurrent cancellation, idempotency, historic price/discount, stock-audit, and end-to-end tests in isolated DB before any product pilot.
+
+This increment introduces reusable business logic and synthetic unit evidence only. Existing webshop and Cockpit template UI are not replaced or migrated. Product catalog/media/admin, checkout persistence, authorization, promotions, and real payments remain separate milestones.
