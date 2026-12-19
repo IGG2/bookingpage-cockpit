@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { DashboardData } from "@/data/service";
 import { BOARD_TABS, SEGMENTS, SEGMENT_LABELS, TAB_COLORS, TAB_LABELS, tabCounts, type BoardTab, type Segment } from "@/lib/board";
 import { formatMoney, latestRate, sumMoney } from "@/lib/money";
-import { reminderDue } from "@/lib/reminders";
+import { reminderReady } from "@/lib/sales-command";
+import { localDay } from "@/lib/today";
 import { DEAL_STAGES, STAGE_LABELS } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
@@ -20,7 +21,7 @@ export function PipelineOverview({ deals, allDeals, rates, tab, segment, showSeg
     return s.total ? formatMoney(s.total) : Object.entries(s.perCurrency).filter(([, v]) => v).map(([c, v]) => formatMoney({ cents: v, currency: c as "SRD" })).join(" + ") || "SRD 0";
   };
   const waiting = deals.filter((d) => d.wait);
-  const due = deals.filter((d) => reminderDue(d.wait));
+  const due = deals.filter((d) => reminderReady(d,localDay(new Date())));
   const won = deals.filter((d) => d.stage === "gewonnen").length, lost = deals.filter((d) => d.stage === "verloren").length;
   const kpis = [
     { id: "kpi-open", label: "Open pipeline", value: srd(open.map((d) => ({ cents: d.value_cents, currency: d.currency }))), sub: `${open.length} deals` },

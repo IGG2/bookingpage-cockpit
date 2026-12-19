@@ -97,6 +97,7 @@ test("contactaanpak: bron zichtbaar, e-mail zonder WhatsApp, kanaalkeuze bewaard
 
   await page.goto("/pipeline");
   const mail = page.locator("article", { hasText: "Mailsalon Fictief" });
+  await mail.getByTestId("kaart-acties").click();
   await expect(mail.getByTestId("bron")).toHaveAttribute("href", "https://voorbeeld.example/bedrijf/1");
   await expect(mail).toContainText("Webshop");
   await expect(mail).toContainText("Kanaal en aanpak kiezen");
@@ -109,6 +110,7 @@ test("contactaanpak: bron zichtbaar, e-mail zonder WhatsApp, kanaalkeuze bewaard
   await expect(link).toHaveAttribute("href", /^mailto:info%40salon1\.example\?subject=Demo%20voor%20Mailsalon&body=/);
 
   const app = page.locator("article", { hasText: "Appsalon Fictief" });
+  await app.getByTestId("kaart-acties").click();
   await expect(app.getByTestId("gekozen-kanaal")).toHaveText("WhatsApp");
   await app.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   await expect(app.getByRole("link", { name: "Open in WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/5975550102\?text=/);
@@ -121,6 +123,7 @@ test("contactaanpak: bron zichtbaar, e-mail zonder WhatsApp, kanaalkeuze bewaard
   await expect(app.getByTestId("gekozen-kanaal")).toHaveText("Bellen");
   await page.reload();
   const again = page.locator("article", { hasText: "Appsalon Fictief" });
+  await again.getByTestId("kaart-acties").click();
   await expect(again.getByTestId("gekozen-kanaal")).toHaveText("Bellen");
   await expect(again.getByTestId("instructie")).toHaveText("📝 Na 14:00 bellen, vragen naar de eigenaar.");
   await expect(again.getByRole("link", { name: "Bellen" })).toHaveAttribute("href", "tel:+5975550102");

@@ -34,6 +34,7 @@ test("Excel-import: voorvertoning nieuw/bestaand/ongeldig, daarna in de pipeline
   const aurora = card(page, "Studio Aurora Nails");
   await expect(aurora.getByTestId("prio")).toHaveText("Prio A");
   await expect(aurora).toContainText("Feedback op demo vragen · 2026-12-09");
+  await aurora.getByTestId("kaart-acties").click();
   await expect(aurora).toContainText("Plaatst dagelijks nail art");
   // Het salons-tabblad is niet meegenomen
   await expect(page.getByText("Fictieve Salon Met Systeem")).toHaveCount(0);
@@ -101,6 +102,7 @@ test("Open in WhatsApp: bewerkbaar bericht, opent wa.me en registreert géén co
   await expect(panel.getByRole("status")).toContainText("5 nieuw toegevoegd");
 
   const kaart = card(page, "Kapsalon Morgenrood");
+  await kaart.getByTestId("kaart-acties").click();
   await kaart.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   const box = kaart.getByLabel("Bericht aan Kapsalon Morgenrood");
   await expect(box).toHaveValue(/^Hallo Kapsalon Morgenrood! Met Bookingpage\.sr\./);
@@ -124,6 +126,7 @@ test("Open in WhatsApp: bewerkbaar bericht, opent wa.me en registreert géén co
 
   // Zelf vastleggen via de bestaande outreach-log, vanaf de kaart
   const k2 = card(page, "Kapsalon Morgenrood");
+  await k2.getByTestId("kaart-acties").click();
   await k2.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   await k2.getByRole("button", { name: "Verstuurd? Contactmoment vastleggen" }).click();
   await expect(page.getByLabel("Contact")).toHaveValue(/.+/);
@@ -167,6 +170,7 @@ test("mobiel: import en WhatsApp-paneel passen binnen 375px", async ({ page, req
   await panel.getByRole("button", { name: "5 prospects importeren" }).click();
   await expect(panel.getByRole("status")).toContainText("5 nieuw toegevoegd");
   const kaart = card(page, "Kapsalon Morgenrood");
+  await kaart.getByTestId("kaart-acties").click();
   await kaart.getByRole("button", { name: "WhatsApp-bericht klaarzetten" }).click();
   await expect(kaart.getByRole("link", { name: "Open in WhatsApp" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
