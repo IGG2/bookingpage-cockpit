@@ -31,13 +31,15 @@ NEXT_TELEMETRY_DISABLED=1
 
 Do not use an existing prospect-intake or customer environment as a substitute. Install dependencies per AGENTS.md only after inspecting manifests; verify no production credentials/integrations are present (names/presence only; never print secret values). Run the existing quality gate and browser suite in isolation. Stop on any network or permissions escalation. Cloud setup must be verified through an actual read-only session before using it for development. Initial smoke against the base confirmed the synthetic variables and exact PR inspection, but the base did not contain this configuration, so the skills and permission rules were not active. Account connectors appeared in that session; full effective isolation is a separate release gate.
 
+See [runtime acceptance checklist](claude-runtime-validation.md). Do not treat static config tests as runtime evidence.
+
 ## Handoff and gates
 
 Use the shared development process and quality/security docs. For each task preserve goal, repository/base/head SHA, owner, changed paths, exact CI/test results, severity/findings, unresolved gates and rollback. The owner must approve the merge and separately authorize production. Existing draft PRs stay subject to their specific gates; this configuration does not authorize product-core migrations, WhatsApp activation or release.
 
-## Existing specialist team proposal
+## Specialist team
 
-PR #28 separately proposes six specialist agents and `/teamwerk`. Its branch was based on an earlier main, so reconcile it with the latest reviewed baseline independently. Keep its useful role separation, but make team orchestration explicitly invoked and verify actual read-only security reviews and isolated test execution; a Bash-enabled reviewer is not technically read-only. Do not duplicate or merge another worker's branch without owner agreement. The static reviewer here remains a separate restricted inspection role; no agents are automatically scheduled.
+The combined candidate integrates PR #28 with PR #40 without changing either original PR. See `docs/engineering/agent-team.md`. Explicitly invoke `/teamwerk` only with owner authorization. The security, DevOps and general static review roles expose only Read/Grep/Glob; independent exact-head evidence comes from a different non-author session and tests from isolated QA/CI. No parallel writers on shared paths or branches. Do not merge competing proposals or use project threads for implementation.
 
 ## Efficiency
 
