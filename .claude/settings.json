@@ -6,7 +6,8 @@
     "disableAutoMode": "disable",
     "ask": [
       "Bash(git push *)",
-      "Bash(gh pr create *)"
+      "Bash(gh pr create *)",
+      "Agent"
     ],
     "deny": [
       "mcp__*",
@@ -86,7 +87,24 @@
       "Bash(gh workflow run *)",
       "Bash(gh release *)",
       "Bash(gh repo delete *)",
-      "Bash(supabase migration repair *)"
+      "Bash(supabase migration repair *)",
+      "Edit(.claude/**)",
+      "Edit(CLAUDE.md)",
+      "Edit(AGENTS.md)",
+      "Edit(.github/**)",
+      "Edit(.gitignore)",
+      "Edit(docs/engineering/agent-team.md)",
+      "Edit(docs/engineering/claude-collaboration.md)",
+      "Edit(docs/engineering/claude-runtime-validation.md)",
+      "Edit(tests/claude-config.test.ts)",
+      "Edit(tests/agents.test.ts)",
+      "Bash(gh auth *)",
+      "Bash(gh secret *)",
+      "Bash(gh run *)",
+      "Bash(gh issue *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr reopen *)"
     ]
   },
   "enableAllProjectMcpServers": false

@@ -4,7 +4,18 @@ import path from "node:path";
 
 const dir = path.resolve(__dirname, "../.claude/agents");
 const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
-const KNOWN_TOOLS = new Set(["Read", "Grep", "Glob", "Edit", "Write", "Bash"]);
+const STATIC_TOOLS = ["Read", "Grep", "Glob"];
+const WRITER_TOOLS = [...STATIC_TOOLS, "Edit", "Write"];
+const BUILDER_TOOLS = [...WRITER_TOOLS, "Bash"];
+const ROLE_TOOLS: Record<string, string[]> = {
+  "bookingpage-reviewer": STATIC_TOOLS,
+  "security-engineer": STATIC_TOOLS,
+  "devops-engineer": STATIC_TOOLS,
+  "technical-writer": WRITER_TOOLS,
+  "software-engineer": BUILDER_TOOLS,
+  "frontend-ux-specialist": BUILDER_TOOLS,
+  "qa-engineer": BUILDER_TOOLS,
+};
 const COLORS = new Set(["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"]);
 
 /** Leest platte `sleutel: waarde`-regels; CRLF wordt genormaliseerd, inspringende vervolgregels horen bij de vorige sleutel. */
@@ -42,7 +53,8 @@ describe("agent-team", () => {
       const fm = frontmatter(text);
       expect(fm.name).toBe(file.replace(/\.md$/, ""));
       expect(fm.description.length).toBeGreaterThan(40);
-      for (const tool of fm.tools.split(",").map((t) => t.trim())) expect(KNOWN_TOOLS.has(tool)).toBe(true);
+      expect(fm.tools, `${file}: missing tools`).toBeTruthy();
+      expect(fm.tools.split(",").map((t) => t.trim()).sort()).toEqual([...ROLE_TOOLS[fm.name]].sort());
       if (fm.color) expect(COLORS.has(fm.color)).toBe(true);
       expect(fm.model).toBe("inherit");
       expect(fm.memory).toBeUndefined();

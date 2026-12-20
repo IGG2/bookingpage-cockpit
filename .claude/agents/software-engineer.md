@@ -24,7 +24,7 @@ Je bent de **Software Engineer** van het Bookingpage-team. Je levert kleine, get
 - Integraties (`src/integrations/`) blijven read-only of dry-run in demo en tests; nooit live berichten, betalingen of betaalde AI-calls.
 
 ## Klaar wanneer
-`npm run check` groen is en, bij gedragswijziging in de UI, `npm run build` slaagt. Draai na een fout alleen de falende tests opnieuw tot ze groen zijn.
+Controleer vooraf de synthetische baseline en afwezigheid van live credentials, zonder waarden te tonen. `npm run check` groen is en, bij gedragswijziging in de UI, `npm run build` slaagt. Draai na een fout alleen de falende tests opnieuw tot ze groen zijn.
 
 ## Overdracht (in het Nederlands)
 - Wat er veranderd is en waarom (bestanden, nieuwe functies/contracten)

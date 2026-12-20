@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => readFileSync(resolve(__dirname, "..", path), "utf8");
 const frontmatterOf = (path: string) => {
   const match = read(path).match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   expect(match, `Missing frontmatter: ${path}`).not.toBeNull();
@@ -20,7 +21,7 @@ describe("versioned Claude collaboration guardrails", () => {
     expect(permissions.disableBypassPermissionsMode).toBe("disable");
     expect(permissions.disableAutoMode).toBe("disable");
     expect(permissions.allow ?? []).toEqual([]);
-    expect(permissions.ask).toEqual(expect.arrayContaining(["Bash(git push *)", "Bash(gh pr create *)"]));
+    expect(permissions.ask).toEqual(expect.arrayContaining(["Bash(git push *)", "Bash(gh pr create *)", "Agent"]));
     expect(permissions.deny).toEqual(expect.arrayContaining([
       "mcp__*", "Read(.env)", "Read(.env.*)", "Read(**/.env)", "Read(**/.env.*)", "Edit(**/.env.*)", "Read(**/*.pem)", "Edit(**/*.key)",
       "Read(.npmrc)", "Read(.vercel/**)", "Read(**/.vercel/**)", "Read(**/.supabase/**)", "Read(~/.config/gh/**)",
@@ -28,6 +29,9 @@ describe("versioned Claude collaboration guardrails", () => {
       "Bash(vercel *)", "Bash(npx vercel *)", "Bash(supabase db push *)",
       "Bash(supabase functions deploy *)", "Bash(supabase secrets *)",
       "Bash(git push *--force*)", "Bash(git push *+*)", "Bash(git push *--delete*)",
+      "Bash(gh auth *)", "Bash(gh secret *)", "Bash(gh issue *)", "Bash(gh run *)",
+      "Bash(gh pr edit *)", "Bash(gh pr comment *)", "Bash(gh pr reopen *)",
+      "Edit(.claude/**)", "Edit(CLAUDE.md)", "Edit(AGENTS.md)", "Edit(.github/**)", "Edit(.gitignore)", "Edit(docs/engineering/agent-team.md)", "Edit(docs/engineering/claude-collaboration.md)", "Edit(docs/engineering/claude-runtime-validation.md)", "Edit(tests/claude-config.test.ts)", "Edit(tests/agents.test.ts)",
     ]));
     expect(permissions.deny.some((rule: string) => rule.includes("!.env.example"))).toBe(false);
   });

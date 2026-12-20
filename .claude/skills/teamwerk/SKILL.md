@@ -11,7 +11,7 @@ Opdracht: $ARGUMENTS
 Lees AGENTS.md, CLAUDE.md en docs/engineering/agent-team.md. Alleen gebruiken wanneer de eigenaar dit commando aanroept of expliciet toestemming geeft voor het specialistenteam. Eerst bevestigen: geïsoleerde standalone single-repo sessie, exacte base/head, effectieve permissiemodus, geen live MCP of credentials, acceptatiecriteria, risiconiveau en toegewezen paden. Stop bij onbekende runtime-isolatie.
 
 1. Plan: gebruik dezelfde aanpak als /bookingpage-plan. Kies alleen de noodzakelijke rollen, geen automatisch volledig team.
-2. Bouw: software-engineer of frontend-ux-specialist in één toegewezen branch/worktree per bouwer. Geen gelijktijdige writers op dezelfde files of branch. Coordinator controleert alle gewijzigde paden.
+2. Bouw: software-engineer of frontend-ux-specialist in één toegewezen branch/worktree per bouwer. Wijs elk testpad toe aan één eigenaar; geen gelijktijdige writers op dezelfde files of branch. Elke Agent-call vereist bevestiging indien de runtime de ask-regel laadt; zonder bewijs stop. Coordinator verwerpt wijzigingen aan guardrails, CI-workflows en de guardrailtests (ook indirecte shellwijzigingen).
 3. QA: qa-engineer in een afzonderlijke synthetische testlane; bewijs per acceptatiecriterium, inclusief negatieve gevallen.
 4. Review: bij hoog risico security-engineer (Read/Grep/Glob), devops-engineer voor statisch pipelinebewijs en zo nodig bookingpage-reviewer voor algemene inspectie. Geen Bash of MCP bij statische review. Onafhankelijk betekent aparte niet-bouwer sessie, niet alleen een andere rol in hetzelfde gesprek.
 5. Docs/overdracht: technical-writer indien nodig. Gebruik /bookingpage-handoff als formaat. Laat Codex of een bevoegde synthetische CI-lane de exacte head controleren.
