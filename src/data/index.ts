@@ -15,11 +15,14 @@ export async function resetDemo(mode: "empty" | "demo" | "werkdag") {
   await g.__demoSeeded;
 }
 
+export async function getDemoRepo(): Promise<MemoryRepo> {
+  if (!isDemo()) throw new Error("Demo-opslag is niet beschikbaar.");
+  if (!g.__demoRepo) await resetDemo("demo");
+  await g.__demoSeeded;
+  return g.__demoRepo!;
+}
+
 export async function getRepo(): Promise<Repo> {
-  if (isDemo()) {
-    if (!g.__demoRepo) await resetDemo("demo");
-    await g.__demoSeeded;
-    return g.__demoRepo!;
-  }
+  if (isDemo()) return getDemoRepo();
   return new SupabaseRepo(await createServerSupabase(), await getWorkspaceId());
 }

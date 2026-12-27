@@ -5,6 +5,8 @@ import { nl } from "date-fns/locale";
 import { TaskEditor, TaskImport, TaskStatusSelect } from "@/components/tasks/TaskControls";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getRepo } from "@/data";
+import { listProjectAiStatuses } from "@/data/project-ai";
+import { AI_RUN_LABELS } from "@/lib/project-ai";
 import { filterTasks, readTaskFilters, sortTasks, taskIsOverdue, taskStats, tasksHref } from "@/lib/tasks";
 import { localDay } from "@/lib/today";
 import {
@@ -24,7 +26,7 @@ const statusStyles: Record<TaskStatus, string> = {
 export default async function OpdrachtenPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const filters = readTaskFilters(await searchParams);
   const repo = await getRepo();
-  const [tasks, projects] = await Promise.all([repo.list("tasks"), repo.list("projects")]);
+  const [tasks, projects, aiStatuses] = await Promise.all([repo.list("tasks"), repo.list("projects"), listProjectAiStatuses()]);
   const projectOptions = projects.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "nl"));
   const projectNames = new Map(projectOptions.map((project) => [project.id, project.name]));
   const projectName = projectNames.get(filters.project ?? "");
@@ -125,6 +127,7 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
                       <span>{TASK_WORKSTREAM_LABELS[task.workstream]}</span>
                       {project && <Link href={tasksHref({ project: task.project_id ?? undefined })} className="break-words text-accent hover:underline">{project}</Link>}
                       <span className={`pill ${statusStyles[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
+                      {aiStatuses[task.id] && <span className="pill">AI · {AI_RUN_LABELS[aiStatuses[task.id]]}</span>}
                       {task.priority === "hoog" && <span className="pill bg-gold-soft! text-amber-900!">Hoge prioriteit</span>}
                     </div>
                     <h3 className="break-words font-semibold text-navy">{task.title}</h3>
@@ -143,6 +146,8 @@ export default async function OpdrachtenPage({ searchParams }: { searchParams: P
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:w-64 sm:items-start">
                     <TaskStatusSelect id={task.id} title={task.title} status={task.status} />
                     <TaskEditor task={task} projects={projectOptions} />
+                    {project && <Link href={`/opdrachten/${task.id}/ai`} className="col-span-2 justify-self-start text-sm text-accent hover:underline"
+                      aria-label={`AI-uitvoering voor ${task.title}`}>AI-uitvoering</Link>}
                   </div>
                 </li>
               );
