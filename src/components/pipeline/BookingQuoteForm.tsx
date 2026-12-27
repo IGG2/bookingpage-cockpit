@@ -58,16 +58,18 @@ export function BookingQuoteForm({ dealId, customer, drafts }: { dealId: string;
       <form className="card min-w-0 space-y-4" onSubmit={event => { event.preventDefault(); save(); }}>
         <fieldset disabled={pending} className="min-w-0 space-y-4">
           <legend className="mb-3 text-lg font-semibold">Pakket en extra’s</legend>
-          <label className="block text-sm font-medium">Pakket
-            <select className="input mt-1" value={input.plan} onChange={event => edit({ plan: event.target.value as BookingQuoteSelection["plan"] })}>
+          <div>
+            <label htmlFor="quote-plan" className="block text-sm font-medium">Pakket</label>
+            <select id="quote-plan" className="input mt-1" value={input.plan} onChange={event => edit({ plan: event.target.value as BookingQuoteSelection["plan"] })}>
               {BOOKING_PLAN_IDS.map(key => <option key={key} value={key}>{BOOKING_PLANS[key].name} · {srd(BOOKING_PLANS[key].monthly)} per maand</option>)}
             </select>
-          </label>
-          <label className="block text-sm font-medium">Aantal extra agenda’s
-            <input className="input mt-1 w-full" type="number" min={0} max={100} step={1} required value={Number.isFinite(input.extraCalendars) ? input.extraCalendars : ""}
+          </div>
+          <div>
+            <label htmlFor="quote-extra-calendars" className="block text-sm font-medium">Aantal extra agenda’s</label>
+            <input id="quote-extra-calendars" aria-describedby="quote-calendar-price" className="input mt-1 w-full" type="number" min={0} max={100} step={1} required value={Number.isFinite(input.extraCalendars) ? input.extraCalendars : ""}
               onChange={event => edit({ extraCalendars: event.target.valueAsNumber })} />
-            <span className="mt-1 block text-xs font-normal text-muted">{srd(BOOKING_EXTRAS.calendar.setup)} inrichting en {srd(BOOKING_EXTRAS.calendar.monthly)} per maand per agenda.</span>
-          </label>
+            <span id="quote-calendar-price" className="mt-1 block text-xs text-muted">{srd(BOOKING_EXTRAS.calendar.setup)} inrichting en {srd(BOOKING_EXTRAS.calendar.monthly)} per maand per agenda.</span>
+          </div>
           {BOOKING_PLANS[input.plan].reminders ? <p className="rounded-xl bg-bg p-3 text-sm">WhatsApp-herinneringen zijn inbegrepen na activering.</p> :
             <label className="flex min-h-10 items-start gap-3 rounded-xl bg-bg p-3 text-sm">
               <input className="mt-0.5 size-4" type="checkbox" checked={input.reminders} onChange={event => edit({ reminders: event.target.checked })} />
