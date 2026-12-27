@@ -22,6 +22,7 @@ export type ContactMoment = {
 export interface Repo {
   list<T extends Table>(table: T): Promise<Tables[T][]>;
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
+  saveBookingQuoteNote(note: Pick<Note, "id" | "contact_id" | "body">): Promise<Note>;
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
   /** Idempotente batch; optionele projectbinding wordt server-side en door de samengestelde FK gecontroleerd. */

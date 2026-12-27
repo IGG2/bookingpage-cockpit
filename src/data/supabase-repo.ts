@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IntakeRun } from "@/lib/types";
+import type { IntakeRun, Note } from "@/lib/types";
 import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
@@ -30,6 +30,13 @@ export class SupabaseRepo implements Repo {
   }
   async insert<T extends Table>(t: T, row: NewRow<T>) {
     return this.check(await this.sb.from(t).insert({ ...row, workspace_id: this.ws }).select().single()) as Tables[T];
+  }
+  async saveBookingQuoteNote(note: Pick<Note, "id" | "contact_id" | "body">) {
+    this.check(await this.sb.from("notes").upsert({ ...note, workspace_id: this.ws }, { onConflict: "id", ignoreDuplicates: true }));
+    const saved = this.check(await this.sb.from("notes").select("id, contact_id, body, created_at")
+      .eq("workspace_id", this.ws).eq("id", note.id).maybeSingle()) as Note | null;
+    if (!saved || saved.contact_id !== note.contact_id || saved.body !== note.body) throw new Error("Ongeldige offertereferentie");
+    return saved;
   }
   async update<T extends Table>(t: T, id: string, patch: Partial<Tables[T]>) {
     const row = this.check(await this.sb.from(t).update(patch as Record<string, unknown>)

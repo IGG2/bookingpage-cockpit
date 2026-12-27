@@ -33,6 +33,13 @@ export class MemoryRepo implements Repo {
     return this.insertWithId(t, row, crypto.randomUUID());
   }
 
+  async saveBookingQuoteNote(note: Pick<Tables["notes"], "id" | "contact_id" | "body">) {
+    const saved = this.store.notes.find(row => row.id === note.id);
+    if (!saved) return this.insertWithId("notes", { contact_id: note.contact_id, body: note.body }, note.id);
+    if (saved.contact_id !== note.contact_id || saved.body !== note.body) throw new Error("Ongeldige offertereferentie");
+    return structuredClone(saved);
+  }
+
   /** Alleen voor vaste synthetische fixtures; normale inserts behouden een willekeurig ID. */
   async insertFixture<T extends Table>(t: T, row: NewRow<T>, id: string) {
     if (this.store[t].some(r => r.id === id)) throw new Error("Dubbel fixture-ID");

@@ -96,7 +96,8 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         </div>
         {deal.contact_pitch && <p className="break-words"><strong>Aanhaakpunt:</strong> {deal.contact_pitch}</p>}
         <div className="flex flex-wrap gap-2"><button type="button" className="btn-ghost" onClick={()=>setSection("Communicatie")}>Open communicatie</button>
-        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button></div>
+        <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button>
+        <Link href={`/pipeline/${deal.id}/offerte`} className="btn-ghost">Bookingpage-offerte</Link></div>
       </section>}
       {((focused && section==="Communicatie") || (!focused && expanded)) && <section className="space-y-3 border-t border-line pt-3" data-testid="kaart-communicatie">
         {open && !outreachHeld && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}

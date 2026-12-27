@@ -51,6 +51,13 @@ en negeert andere tabbladen. Eerst zie je een voorvertoning met **nieuw**, **bes
 Fictieve testbestanden: `tests/fixtures/prospects-fictief*.xlsx` (opnieuw maken met
 `python3 tests/fixtures/make_prospect_fixtures.py`).
 
+### Bookingpage-offertes
+
+Open een klantkaart vanuit **Pipeline** en kies **Bookingpage-offerte**. Kies een pakket, extra agenda’s,
+WhatsApp-herinneringen en eventueel maatwerk. Cockpit berekent inrichting en abonnement apart.
+Via **Concept opslaan** blijft de prijsversie bij de deal bewaard. Via **Afdrukken / PDF** of **Kopieer offerte**
+maak je de tekst klaar voor eigen gebruik. Een concept is geen contactmoment of betaling.
+
 ### Dagelijkse prospect-intake (Claude)
 
 Een geplande Claude-taak kan elke ochtend maximaal 10 geverifieerde prospects toevoegen via `POST /api/prospect-intake`.
