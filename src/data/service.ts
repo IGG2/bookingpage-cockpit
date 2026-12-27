@@ -57,16 +57,13 @@ export async function logContactMoment(repo: Repo, input: ContactMomentIn, now =
 export async function moveDeal(repo: Repo, id: string, stage: DealStage) {
   await repo.update("deals", id, { stage }); // won_at volgt via database-trigger (en MemoryRepo)
   if (stage !== "gewonnen") return;
-  if ((await repo.list("projects")).some((p) => p.deal_id === id)) return;
-  const deal = (await repo.list("deals")).find((d) => d.id === id)!;
-  const contact = (await repo.list("contacts")).find((c) => c.id === deal.contact_id);
-  await repo.insert("projects", { deal_id: id, name: contact?.name ?? "Nieuw project", type: deal.service, stage: "intake" });
+  await repo.ensureDealProject(id);
 }
 
 export async function getDashboardData(repo: Repo, now = new Date()) {
-  const [contacts, deals, touchpoints, projects, payments, subs, rates, goals, notes, routine] = await Promise.all([
+  const [contacts, deals, touchpoints, projects, payments, subs, rates, goals, notes, routine, salesSettings] = await Promise.all([
     repo.list("contacts"), repo.list("deals"), repo.list("touchpoints"), repo.list("projects"), repo.list("payments"),
-    repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(),
+    repo.list("subscriptions"), repo.list("fx_rates"), repo.list("goals"), repo.list("notes"), repo.listRoutine(), repo.getDailySalesGoals(),
   ]);
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const touchesBy = new Map<string, typeof touchpoints>();
@@ -76,6 +73,7 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
     touchesBy.set(t.contact_id, history);
   }
   const rate = latestRate(rates, now);
+  const projectByDeal = new Map(projects.filter(p => p.deal_id).map(p => [p.deal_id, p.id]));
   return {
     contacts,
     deals: deals.map((d) => {
@@ -87,6 +85,7 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
       const replyPending=pendingReply(d,contactHistory);
       return {
         ...d, contact_name: c?.name ?? "Onbekend", contact_industry: c?.industry ?? null,
+        projectId: projectByDeal.get(d.id) ?? null,
         temperature, replyPending, optOut: hasContactOptOut(d.contact_id,contactHistory), last_touch_at: lastOutgoing?.at ?? null,
         contact_phone_e164: c?.phone_e164 ?? normalizePhone(c?.phone), contact_priority: c?.priority ?? null,
         contact_pitch: c?.pitch ?? null, contact_phase: c?.source_phase ?? null,
@@ -98,11 +97,11 @@ export async function getDashboardData(repo: Repo, now = new Date()) {
         /** Kanaal van het laatste uitgaande contactmoment (voor "Benaderd via …"). */
         contact_last_moment: latestTouch(d,dealHistory) ?? null,
         contact_last_out_channel: lastOutgoing?.channel ?? null,
-        wait: temperature==="stop"||replyPending ? null : reminderState(d.stage, dealHistory, now),
+        wait: temperature==="stop"||replyPending ? null : reminderState(d.stage, dealHistory, now, undefined, salesSettings.goals.reminder_days),
         money: dealMoney(d, payments, projects, rate),
       };
     }),
-    touchpoints, projects, payments, subs, rates, goals, notes, routine, touchpointCount: touchpoints.length,
+    touchpoints, projects, payments, subs, rates, goals, notes, routine, salesSettings, touchpointCount: touchpoints.length,
   };
 }
 export type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;

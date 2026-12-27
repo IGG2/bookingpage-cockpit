@@ -5,7 +5,8 @@ import { TemplateStudio } from "@/components/templates/TemplateStudio";
 
 export const dynamic = "force-dynamic";
 
-export default async function TemplatesPage() {
+export default async function TemplatesPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
+  const { project } = await searchParams;
   const projects = (await (await getRepo()).list("projects"))
     .map(({ id, name, type }) => ({ id, name, type }))
     .sort((a, b) => a.name.localeCompare(b.name, "nl"));
@@ -19,7 +20,7 @@ export default async function TemplatesPage() {
         <AddProject />
       </header>
       <SectionNav section="Uitvoering" />
-      <TemplateStudio projects={projects} />
+      <TemplateStudio projects={projects} initialProject={projects.find(p => p.id === project)} />
     </div>
   );
 }

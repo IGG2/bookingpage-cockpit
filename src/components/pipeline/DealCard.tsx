@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { dealHref } from "@/lib/today";
 import { useState, useTransition } from "react";
+import { DealProjectStart } from "@/components/projects/DealProjectStart";
 import { updateDealAction } from "@/data/actions";
 import type { DashboardData } from "@/data/service";
 import { formatMoney, parseAmount } from "@/lib/money";
@@ -124,6 +125,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
           {safeLink(deal.quote_url) && <a className="text-accent" href={safeLink(deal.quote_url)!} target="_blank" rel="noopener noreferrer">Open offerte ↗</a>}
         </div>
         <MilestoneForm deal={deal}/>
+        <DealProjectStart deal={deal} />
         <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Dealgegevens bewerken</button>
       </section>}
       {focused && section==="Automatisering" && <section className="space-y-3" data-testid="kaart-automatisering">

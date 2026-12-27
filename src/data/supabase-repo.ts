@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IntakeRun } from "@/lib/types";
+import type { IntakeRun, ServiceType } from "@/lib/types";
+import { DailySalesGoalsInput, DEFAULT_DAILY_SALES_GOALS, type DailySalesGoals } from "@/lib/daily-sales-goals";
 import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
@@ -38,6 +39,21 @@ export class SupabaseRepo implements Repo {
   }
   async remove(t: Table, id: string) {
     this.check(await this.sb.from(t).delete().eq("workspace_id", this.ws).eq("id", id));
+  }
+  async ensureDealProject(dealId: string, type?: ServiceType) {
+    return this.check(await this.sb.rpc("ensure_deal_project", { p_workspace: this.ws, p_deal: dealId, p_type: type ?? null })) as string;
+  }
+  async getDailySalesGoals() {
+    const result = await this.sb.from("daily_sales_goals")
+      .select("pitch_min,pitch_max,followups,warm_leads,reminder_days").eq("workspace_id", this.ws).maybeSingle();
+    if (result.error) {
+      if (["42P01", "PGRST205"].includes(result.error.code)) return { goals: DEFAULT_DAILY_SALES_GOALS, available: false };
+      this.check(result);
+    }
+    return { goals: result.data ? DailySalesGoalsInput.parse(result.data) : DEFAULT_DAILY_SALES_GOALS, available: true };
+  }
+  async setDailySalesGoals(goals: DailySalesGoals) {
+    this.check(await this.sb.from("daily_sales_goals").upsert({ ...goals, workspace_id: this.ws }, { onConflict: "workspace_id" }));
   }
   async importTasks(tasks: ImportedTask[], projectId?: string) {
     if (projectId !== undefined && !projectId.trim()) throw new Error("Project niet gevonden");

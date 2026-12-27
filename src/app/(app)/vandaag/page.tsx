@@ -9,6 +9,7 @@ import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
 import { Amount } from "@/components/finance/Amount";
 import { AddGoal, GoalStep, QuickNote, WeekRhythm } from "@/components/today/TodayClient";
+import { SalesSettings } from "@/components/today/SalesSettings";
 import { monthPeriods } from "@/lib/finance";
 import { realizedIncome } from "@/lib/forecast";
 import { latestRate } from "@/lib/money";
@@ -59,10 +60,11 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const laneItems=plan.items.filter(i=>i.lane===lane);
   const laneShown=laneItems.slice(0,params.volledig==="1"?laneItems.length:lane==="persoonlijk"?5:10);
   const metrics = salesDayMetrics({deals:data.deals,touches:data.touchpoints,deliveries:agent?.deliveries??null},now);
+  const targets = data.salesSettings.goals;
   const objectives = [
-    {title:"Eerste pitches bezorgd",value:metrics.deliveredPitches,target:PITCH_MINIMUM,goal:`${PITCH_MINIMUM}–${PITCH_DAILY_LIMIT}`,href:"/outreach/agent"},
-    {title:"Opvolgingen vastgelegd",value:metrics.followups,target:5,goal:"5",href:"/pipeline?tab=wacht"},
-    {title:"Warme leads benaderd",value:metrics.warmContacted,target:3,goal:"3",href:"/pipeline?weergave=warm"},
+    {title:"Eerste pitches bezorgd",value:metrics.deliveredPitches,target:targets.pitch_min,goal:targets.pitch_min===targets.pitch_max?String(targets.pitch_min):`${targets.pitch_min}–${targets.pitch_max}`,href:"/outreach/agent"},
+    {title:"Opvolgingen vastgelegd",value:metrics.followups,target:targets.followups,goal:String(targets.followups),href:"/pipeline?tab=wacht"},
+    {title:"Warme leads benaderd",value:metrics.warmContacted,target:targets.warm_leads,goal:String(targets.warm_leads),href:"/pipeline?weergave=warm"},
     {title:"Reacties vandaag gelabeld",value:metrics.reviewedToday,target:metrics.repliesToday,goal:String(metrics.repliesToday),href:"/verkoop/reacties"},
   ];
   const blocked = new Set(projectBlockages(data.projects, tasks, now));
@@ -116,14 +118,14 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
               {o.target>0 && o.value!==null ? <div role="progressbar" aria-label={o.title} aria-valuemin={0} aria-valuemax={o.target} aria-valuenow={Math.min(o.value,o.target)} className="h-1.5 w-full overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-accent" style={{width:`${Math.min(100,Math.round(o.value/o.target*100))}%`}}/></div> : <p className="text-xs text-muted">{o.target===0?"Nieuwe reacties vandaag":"Bron niet beschikbaar"}</p>}
             </Link>)}
           </div>
-          <p className="text-xs text-muted">Voorlopige doelen. Eerste pitches van deze verzenddag tellen bij bevestigde bezorging; warme leads zijn volgens de huidige classificatie. Opvolgingen tellen bij registratie of bezorging. Concepten tellen niet mee. {!agent && "Verzendlog niet beschikbaar; opvolgingen zijn daarom alleen handmatige registraties."}</p>
+          <p className="text-xs text-muted">Eerste pitches tellen bij bevestigde bezorging. Opvolgingen tellen bij registratie of bezorging. {!agent && "Verzendlog tijdelijk onbeschikbaar."}</p>
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card min-w-0 flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
           </div>
           <div className="card" id="verkoopacties">
             <h2 className="card-title">{lane==="persoonlijk"?"Jouw belangrijkste klantacties":laneLabels[lane]}</h2>
             {laneShown.length===0 ? <p className="text-sm text-muted">Geen acties in dit overzicht.</p> : <ul className="divide-y divide-line">
-              {laneShown.map(i=><li key={i.id} data-testid="sales-priority"><Link href={i.href} className="flex items-center justify-between gap-3 py-2 min-h-12 hover:text-accent"><span className="min-w-0"><strong className="block break-words text-sm">{i.name}</strong><span className="block break-words text-xs text-muted">{i.reason} · {i.action}</span></span><span aria-hidden>↗</span></Link></li>)}
+              {laneShown.map(i=><li key={i.id} data-testid="sales-priority"><Link href={i.href} className="flex items-center justify-between gap-3 py-2 min-h-12 hover:text-accent"><span className="min-w-0"><strong className="block break-words text-sm">{i.name}</strong><span className="block break-words text-xs text-muted">{i.reason} · {i.action}</span><span className="block text-xs text-muted">{i.turn}{i.due && <> · <time dateTime={i.due}>{format(parseISO(i.due), "d MMM", { locale: nl })}</time></>}</span></span><span aria-hidden>↗</span></Link></li>)}
             </ul>}
             {laneShown.length<laneItems.length && <Link className="btn-ghost mt-2" href={`/vandaag?lane=${lane}&volledig=1#verkoopacties`}>Bekijk alle {laneItems.length} acties</Link>}
           </div>
@@ -178,6 +180,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
           {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="text-accent hover:underline">opdrachten</Link> en <Link href="/pipeline" className="text-accent hover:underline">pipeline</Link>.</p>}
         </div>
       </section>
+      <SalesSettings goals={targets} available={data.salesSettings.available} />
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
         <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{allWork.length} {allWork.length === 1 ? "deal" : "deals"}</span></h2>

@@ -29,7 +29,7 @@ const OPEN_WAIT_STAGES: DealStage[] = ["benaderd", "gesprek", "demo", "offerte"]
  * Wacht deze deal op een reactie? Ja als het laatste contactmoment uitgaand is en er daarna niets binnenkwam.
  * Dagen tellen op de kalender van Paramaribo vanaf het laatste uitgaande bericht.
  */
-export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direction" | "at" | "channel" | "note">[], now: Date, tz = TZ): WaitState | null {
+export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direction" | "at" | "channel" | "note">[], now: Date, tz = TZ, reminderAfter = REMINDER_AFTER_DAYS): WaitState | null {
   if (!OPEN_WAIT_STAGES.includes(stage) || touches.length === 0) return null;
   const sorted = [...touches].sort((a, b) => Date.parse(a.at)-Date.parse(b.at) || Number(a.direction==="in")-Number(b.direction==="in"));
   const last = sorted[sorted.length - 1];
@@ -44,8 +44,8 @@ export function reminderState(stage: DealStage, touches: Pick<Touchpoint, "direc
     return { days, level: days >= PITCH_REMINDER_AFTER_DAYS && !followedUp ? "herinnering" : "wacht",
       since: last.at, channel: last.channel, reminders, giveUp: followedUp, reminderAfter: PITCH_REMINDER_AFTER_DAYS, onePitchReminder: true };
   }
-  const level: WaitLevel = days >= LATE_AFTER_DAYS ? "te_laat" : days >= REMINDER_AFTER_DAYS ? "herinnering" : "wacht";
-  return { days, level, since: last.at, channel: last.channel, reminders, giveUp: reminders >= MAX_REMINDERS && days >= REMINDER_AFTER_DAYS };
+  const level: WaitLevel = days >= reminderAfter + (LATE_AFTER_DAYS - REMINDER_AFTER_DAYS) ? "te_laat" : days >= reminderAfter ? "herinnering" : "wacht";
+  return { days, level, since: last.at, channel: last.channel, reminders, reminderAfter, giveUp: reminders >= MAX_REMINDERS && days >= reminderAfter };
 }
 
 export const reminderDue = (w: WaitState | null) => !!w && w.days >= (w.reminderAfter ?? REMINDER_AFTER_DAYS) && !w.giveUp;

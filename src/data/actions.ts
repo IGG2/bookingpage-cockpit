@@ -1,6 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { DealStage, SubscriptionStatus } from "@/lib/types";
+import { SERVICE_TYPES, type DealStage, type SubscriptionStatus } from "@/lib/types";
+import { DailySalesGoalsInput } from "@/lib/daily-sales-goals";
+import { ProjectBuildInput } from "@/lib/project-build";
 import { getRepo } from "./index";
 import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type ContactMomentIn, type QuickAddLead, type TaskIn } from "./schemas";
 import { newIntakeToken } from "./intake";
@@ -76,6 +78,34 @@ export async function createProjectAction(input: z.input<typeof ProjectInput>) {
 }
 export async function updateProjectAction(id: string, patch: Partial<z.input<typeof ProjectInput>>) {
   await (await getRepo()).update("projects", id, ProjectInput.partial().parse(patch));
+  done();
+}
+export async function startDealProjectAction(id: string, type: string) {
+  const repo = await getRepo();
+  const projectId = await repo.ensureDealProject(z.uuid().parse(id), z.enum(SERVICE_TYPES).parse(type));
+  done();
+  return projectId;
+}
+export async function saveProjectBuildAction(id: string, input: unknown) {
+  const projectId = z.uuid().parse(id);
+  const build = ProjectBuildInput.parse(input);
+  const repo = await getRepo();
+  const project = (await repo.list("projects")).find(p => p.id === projectId);
+  if (!project) throw new Error("Project niet gevonden.");
+  if (build.build_preview_url) {
+    const deal = project.deal_id ? (await repo.list("deals")).find(d => d.id === project.deal_id) : null;
+    const previewHost = new URL(build.build_preview_url).hostname;
+    for (const url of [project.live_url, deal?.demo_url]) {
+      if (url && URL.canParse(url) && new URL(url).hostname === previewHost) {
+        throw new Error("Gebruik de hostnaam van een aparte bouwpreview.");
+      }
+    }
+  }
+  await repo.update("projects", projectId, build);
+  done();
+}
+export async function saveDailySalesGoalsAction(input: unknown) {
+  await (await getRepo()).setDailySalesGoals(DailySalesGoalsInput.parse(input));
   done();
 }
 export async function saveTaskAction(input: TaskIn, id?: string) {

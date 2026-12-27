@@ -86,6 +86,11 @@ export type IntakeRun = {
 export type Project = {
   id: string; deal_id: string | null; name: string; type: ServiceType | null; stage: ProjectStage;
   intake_materials?: string | null;
+  build_brief?: string | null;
+  build_session_url?: string | null;
+  build_preview_url?: string | null;
+  build_pr_url?: string | null;
+  build_evidence?: string | null;
   deadline: string | null; github_repo: string | null; vercel_project: string | null; live_url: string | null;
   created_at: string;
 };

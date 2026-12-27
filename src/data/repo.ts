@@ -1,5 +1,6 @@
 import type { ProspectRow } from "@/lib/prospects";
-import type { Channel, Contact, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
+import type { DailySalesGoals } from "@/lib/daily-sales-goals";
+import type { Channel, Contact, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, ServiceType, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
   contacts: Contact; deals: Deal; touchpoints: Touchpoint; projects: Project; payments: Payment;
@@ -24,6 +25,9 @@ export interface Repo {
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
+  ensureDealProject(dealId: string, type?: ServiceType): Promise<string>;
+  getDailySalesGoals(): Promise<{ goals: DailySalesGoals; available: boolean }>;
+  setDailySalesGoals(goals: DailySalesGoals): Promise<void>;
   /** Idempotente batch; optionele projectbinding wordt server-side en door de samengestelde FK gecontroleerd. */
   importTasks(tasks: ImportedTask[], projectId?: string): Promise<number>;
   /** Atomair: alle nieuwe contacten + deals of niets. Bestaande (nummer/bron-ID) worden alleen aangevuld. */
