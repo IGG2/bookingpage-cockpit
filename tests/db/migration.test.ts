@@ -8,7 +8,7 @@ import { WEBSITE_CASES } from "@/lib/intake";
 const TABLES = [
   "workspaces", "workspace_members", "contacts", "deals", "touchpoints", "projects",
   "payments", "subscriptions", "fx_rates", "goals", "routine_checks", "notes",
-  "tasks", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
+  "tasks", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts", "daily_sales_goals",
 ];
 let db: PGlite;
 
@@ -27,6 +27,39 @@ beforeAll(async () => {
     create role service_role bypassrls;
   `);
   for (const f of migrationFiles()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+});
+
+test("projecthandoff hergebruikt hetzelfde project en weigert andere werkruimtes", async () => {
+  const own = "10000000-0000-0000-0000-000000000801";
+  const other = "10000000-0000-0000-0000-000000000802";
+  const user = "00000000-0000-0000-0000-000000000801";
+  const deal = "30000000-0000-0000-0000-000000000801";
+  const foreignDeal = "30000000-0000-0000-0000-000000000802";
+  await db.exec(`
+    insert into auth.users values ('${user}');
+    insert into workspaces (id,name) values ('${own}','Pilot'),('${other}','Ander');
+    insert into workspace_members values ('${own}','${user}');
+    insert into contacts (id,workspace_id,name) values
+      ('40000000-0000-0000-0000-000000000801','${own}','Testsalon'),
+      ('40000000-0000-0000-0000-000000000802','${other}','Andere testsalon');
+    insert into deals (id,workspace_id,contact_id) values
+      ('${deal}','${own}','40000000-0000-0000-0000-000000000801'),
+      ('${foreignDeal}','${other}','40000000-0000-0000-0000-000000000802');
+    set role authenticated;
+    select set_config('request.jwt.claim.sub', '${user}', false);
+  `);
+  try {
+    const query = "select public.ensure_deal_project($1,$2,'booking') as id";
+    const first = await db.query(query, [own,deal]);
+    await expect(db.query(query, [own,deal])).resolves.toMatchObject({rows:first.rows});
+    await expect(db.query(query, [other,foreignDeal])).rejects.toThrow(/werkruimte/);
+    await expect(db.query(query, [own,foreignDeal])).rejects.toThrow(/Deal/);
+    await expect(db.query("select stage::text from deals where id=$1",[deal])).resolves.toMatchObject({rows:[{stage:"nieuw"}]});
+    await expect(db.query("insert into daily_sales_goals (workspace_id, reminder_days) values ($1,4)",[own])).resolves.toBeDefined();
+    await expect(db.query("insert into daily_sales_goals (workspace_id) values ($1)",[other])).rejects.toThrow(/row-level security/);
+  } finally {
+    await db.exec("reset role");
+  }
 });
 
 test("alle tabellen bestaan met RLS aan", async () => {
@@ -120,7 +153,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
   const files = migrationFiles();
   const versions = files.map((f) => f.split("_")[0]);
   expect(new Set(versions).size).toBe(versions.length);
-  // Zoals geregistreerd op live Supabase (list_migrations).
+  // De vastgelegde productiegeschiedenis blijft intact; nieuwe migraties volgen daarna.
   expect(files).toEqual([
     "20261211173019_init.sql",
     "20261211173029_tasks.sql",
@@ -133,6 +166,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261214132238_outreach_agent.sql",
     "20261214133729_booking_pitch.sql",
     "20261215133029_sales_workspace.sql",
+    "20261227101630_project_workflow.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });

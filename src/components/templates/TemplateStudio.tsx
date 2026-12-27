@@ -21,9 +21,12 @@ function downloadPlan(plan: TemplatePlan) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function TemplateStudio({ projects }: { projects: ProjectOption[] }) {
-  const [config, setConfig] = useState<TemplateConfig>(defaultConfig);
-  const [projectId, setProjectId] = useState("");
+export function TemplateStudio({ projects, initialProject }: { projects: ProjectOption[]; initialProject?: ProjectOption }) {
+  const template = TEMPLATE_IDS.find(id => initialProject && isTemplateCompatible(id, initialProject.type)) ?? "booking";
+  const initialName = initialProject?.name ?? "";
+  const slug = initialName.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
+  const [config, setConfig] = useState<TemplateConfig>({ ...defaultConfig, template, businessName: initialName.slice(0, 80), slug });
+  const [projectId, setProjectId] = useState(initialProject?.id ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, start] = useTransition();

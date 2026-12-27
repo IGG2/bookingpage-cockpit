@@ -4,16 +4,19 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { getRepo } from "@/data";
 import { AddProject, EditProject, StageSelect } from "@/components/projects/ProjectControls";
 import { ProjectStatus } from "@/components/projects/ProjectStatus";
+import { ProjectBuildPanel } from "@/components/projects/ProjectBuildPanel";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { tasksHref } from "@/lib/tasks";
-import { localDay } from "@/lib/today";
+import { dealHref, localDay } from "@/lib/today";
+import { projectBuildBrief, projectTemplateHref } from "@/lib/project-build";
 import { PROJECT_STAGE_LABELS, PROJECT_STAGES, SERVICE_LABELS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProjectenPage() {
   const repo = await getRepo();
-  const [projects, tasks] = await Promise.all([repo.list("projects"), repo.list("tasks")]);
+  const [projects, tasks, deals] = await Promise.all([repo.list("projects"), repo.list("tasks"), repo.list("deals")]);
+  const dealsById = new Map(deals.map(deal => [deal.id, deal]));
   const today = localDay(new Date());
   const taskProgress = new Map<string, { total: number; done: number; blocked: number }>();
   for (const task of tasks) {
@@ -44,6 +47,8 @@ export default async function ProjectenPage() {
                     const days = p.deadline ? differenceInCalendarDays(parseISO(p.deadline), parseISO(today)) : null;
                     const urgent = days !== null && days < 3 && stage !== "live" && stage !== "onderhoud";
                     const progress = taskProgress.get(p.id);
+                    const demo = p.deal_id ? dealsById.get(p.deal_id)?.demo_url : null;
+                    const demoUrl = demo && /^https?:\/\//i.test(demo) ? demo : null;
                     return (
                       <article key={p.id} id={`project-${p.id}`} className="card scroll-mt-4 p-3 text-sm space-y-2">
                         <div className="font-medium">{p.name}</div>
@@ -53,6 +58,17 @@ export default async function ProjectenPage() {
                           {p.deadline && <span className={`pill ${urgent ? "bg-danger! text-white!" : ""}`}>Deadline {p.deadline}</span>}
                         </div>
                         {p.intake_materials && <p className="break-words text-xs text-muted"><strong>Nog nodig:</strong> {p.intake_materials}</p>}
+                        <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs text-accent">
+                          {p.deal_id && <Link href={dealHref(p.deal_id)} className="hover:underline">Klantkaart</Link>}
+                          {demoUrl && <a href={demoUrl} target="_blank" rel="noreferrer" className="hover:underline">Bestaande demo ↗</a>}
+                          <Link href={projectTemplateHref(p.id)} className="hover:underline">Kies bouwplan</Link>
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 text-xs text-accent">
+                          {p.build_session_url && <a href={p.build_session_url} target="_blank" rel="noreferrer">Claude-sessie ↗</a>}
+                          {p.build_pr_url && <a href={p.build_pr_url} target="_blank" rel="noreferrer">Pull request ↗</a>}
+                          {p.build_preview_url && <a href={p.build_preview_url} target="_blank" rel="noreferrer">Bouwpreview ↗</a>}
+                        </div>
+                        <ProjectBuildPanel id={p.id} values={{ build_brief: p.build_brief, build_session_url: p.build_session_url, build_pr_url: p.build_pr_url, build_preview_url: p.build_preview_url, build_evidence: p.build_evidence }} brief={projectBuildBrief(p, demoUrl)} />
                         <details>
                           <summary className="cursor-pointer text-xs text-accent">Checklist van intake tot live</summary>
                           <ol className="mt-2 space-y-1 text-xs">

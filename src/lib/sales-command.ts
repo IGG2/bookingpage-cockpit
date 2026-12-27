@@ -62,7 +62,7 @@ export function reminderReady(deal: Pick<Lead,"stage"|"next_action_date"|"wait">
   return !deal.replyPending && deal.temperature!=="stop" && !(deal.temperature==="later"&&!deal.next_action_date) && OPEN_SALES_STAGES.has(deal.stage) && (!deal.next_action_date || deal.next_action_date<=today) && reminderDue(deal.wait);
 }
 export type PlanLane="persoonlijk"|"concept"|"onderzoek"|"wachten";
-export type SalesPlanItem = {id:string; name:string; lane:PlanLane; reason:string; action:string; href:string; due:string|null; rank:number};
+export type SalesPlanItem = {id:string; name:string; lane:PlanLane; reason:string; action:string; href:string; due:string|null; rank:number; turn:"Cockpit-team"|"Klant"|"Te bepalen"};
 export function salesPlan(deals:readonly Lead[],touches:readonly Touch[],today:string) {
   const items:SalesPlanItem[]=[];
   for(const d of deals){
@@ -75,11 +75,16 @@ export function salesPlan(deals:readonly Lead[],touches:readonly Touch[],today:s
     else if(temp==="stop"){lane="wachten";reason="Geen interesse of afmelding geregistreerd";rank=90;action="Geen benadering voorstellen";}
     else if(!due){lane="wachten";reason="Op afgesproken datum";rank=80;}
     else if(d.wait?.giveUp){lane="wachten";reason="Opvolgreeks bereikt limiet";rank=80;action="Pauze of afsluiting beoordelen";}
+    else if(d.next_action_date && d.next_action?.trim() && latestTouch(d,touches)?.direction==="in"){
+      lane="persoonlijk";reason="Vervolgactie met datum";rank=5;
+    }
     else if(temp==="warm"||temp==="later"){lane="persoonlijk";reason=temp==="warm"?"Warme lead":d.next_action_date?"Afgesproken opvolgmoment":"Opvolgdatum nog niet vastgelegd";rank=10;if(temp==="later"&&!d.next_action_date)action="Opvolgdatum controleren en vastleggen";}
     else if(reminderReady({...d,temperature:temp,replyPending:responsePending},today)){lane="concept";reason="Herinnering mogelijk na controle";rank=20;}
     else if(d.wait){lane="wachten";reason=d.wait.giveUp?"Opvolgreeks bereikt limiet":"Wacht op reactie";rank=80;action=d.wait.giveUp?"Pauze of afsluiting beoordelen":action;}
     else {lane="onderzoek";reason=d.contact_booking_system==="heeft"?"Bestaand systeem — passend aanbod bepalen":"Historie, kanaal en toestemming controleren";rank=30;action=d.next_action?.trim()||"Prospect kwalificeren";}
-    items.push({id:d.id,name:d.contact_name,lane,reason,action,href:dealHref(d.id),due:d.next_action_date,rank});
+    const turn = lane!=="wachten" || (!due && latestTouch(d,touches)?.direction==="in" && temp!=="stop") ? "Cockpit-team"
+      : d.wait && !d.wait.giveUp && temp!=="stop" ? "Klant" : "Te bepalen";
+    items.push({id:d.id,name:d.contact_name,lane,reason,action,href:dealHref(d.id),due:d.next_action_date,rank,turn});
   }
   items.sort((a,b)=>a.rank-b.rank||(a.due??"9999").localeCompare(b.due??"9999")||a.name.localeCompare(b.name,"nl"));
   const counts={persoonlijk:0,concept:0,onderzoek:0,wachten:0};

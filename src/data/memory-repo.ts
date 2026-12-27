@@ -1,4 +1,5 @@
-import type { IntakeRun, RoutineCheck } from "@/lib/types";
+import type { IntakeRun, RoutineCheck, ServiceType } from "@/lib/types";
+import { DEFAULT_DAILY_SALES_GOALS, type DailySalesGoals } from "@/lib/daily-sales-goals";
 import type { IntakeReport } from "@/lib/intake";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
@@ -20,7 +21,7 @@ const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
 const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", touchpoints: "at" };
 
 type StoredKey = IntakeKeyInfo & { key_hash: string };
-type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
+type Store = { [T in Table]: Tables[T][] } & { dailySalesGoals?: DailySalesGoals; routine: RoutineCheck[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
 export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [], intake_runs: [] });
 
 /** In-memory opslag voor demo-modus en tests. */
@@ -28,6 +29,22 @@ export class MemoryRepo implements Repo {
   constructor(public store: Store = emptyStore()) {}
 
   async list<T extends Table>(t: T) { return structuredClone(this.store[t]) as Tables[T][]; }
+
+  async ensureDealProject(dealId: string, type?: ServiceType) {
+    const deal = this.store.deals.find(d => d.id === dealId);
+    if (!deal || deal.stage === "verloren") throw new Error("Deal is niet beschikbaar voor uitvoering.");
+    const existing = this.store.projects.find(p => p.deal_id === dealId);
+    if (existing) return existing.id;
+    const contact = this.store.contacts.find(c => c.id === deal.contact_id);
+    const project = await this.insert("projects", { deal_id: dealId, name: contact?.name ?? "Nieuw project", type: type ?? deal.service, stage: "intake" });
+    return project.id;
+  }
+  async getDailySalesGoals() {
+    return { goals: structuredClone(this.store.dailySalesGoals ?? DEFAULT_DAILY_SALES_GOALS), available: true };
+  }
+  async setDailySalesGoals(goals: DailySalesGoals) {
+    this.store.dailySalesGoals = structuredClone(goals);
+  }
 
   async insert<T extends Table>(t: T, row: NewRow<T>) {
     return this.insertWithId(t, row, crypto.randomUUID());

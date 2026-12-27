@@ -24,6 +24,13 @@ describe("sales command",()=>{
     expect(reminderReady({...lead,wait,next_action_date:"2026-12-20"},day)).toBe(false);
     expect(reminderReady({...lead,wait,temperature:"stop"},day)).toBe(false);
   });
+  it("ranks a dated response above generic warm leads and identifies the next actor", () => {
+    const warm = {...lead,id:"d2",contact_id:"c2",next_action_date:"2026-12-18"};
+    const promised = {...lead,contact_phase:null,contact_priority:null};
+    const incoming = inTouch({sales_outcome:"prijsvraag"});
+    expect(salesPlan([warm,promised],[incoming],day).personal.map(i=>i.id)).toEqual(["d1","d2"]);
+    expect(salesPlan([{...promised,next_action_date:"2026-12-21"}],[incoming],day).items[0]).toMatchObject({lane:"wachten",turn:"Cockpit-team"});
+  });
   it("counts only recorded outcomes and deduplicates delivered pitches",()=>{
     const row={id:"p1",contact_id:"c1",deal_id:"d1",status:"delivered",created_at:"2026-12-19T14:00:00Z",day,purpose:"booking_pitch" as const};
     const metrics=salesDayMetrics({deals:[lead],touches:[inTouch()],deliveries:[row,{...row,id:"p2",status:"read"},{...row,id:"p3",contact_id:"c2",status:"accepted"}]},new Date("2026-12-19T17:00:00Z"));
