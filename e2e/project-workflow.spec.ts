@@ -22,11 +22,11 @@ test("van klantkaart naar bouwplan, projectbewijs en verkoopinstellingen", async
   const card = page.locator("article", { hasText: "Salon Glow" });
   await card.getByText("Bouwopdracht en tests", { exact: true }).click();
   await card.getByLabel("Bouwopdracht", { exact: true }).fill("Test beschikbaarheid en slotconflicten.");
-  await card.getByLabel("Vercel-preview", { exact: true }).fill("https://fictieve-bouwpreview.vercel.app");
+  await card.getByLabel("Vercel-preview", { exact: true }).fill("https://sb-fictieve-bouwpreview.vercel.run");
   await card.getByLabel("Testbewijs").fill("Synthetische reserveringscontrole.");
   await card.getByRole("button", { name: "Bewaar bouwgegevens" }).click();
   await expect(card.getByText("Bouwgegevens opgeslagen.")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Bouwpreview ↗" })).toHaveAttribute("href", "https://fictieve-bouwpreview.vercel.app");
+  await expect(card.getByRole("link", { name: "Bouwpreview ↗" })).toHaveAttribute("href", "https://sb-fictieve-bouwpreview.vercel.run");
   await page.screenshot({ path: "test-results/project-workflow.png", fullPage: true });
 
   await page.goto("/vandaag");

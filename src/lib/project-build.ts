@@ -14,7 +14,7 @@ const httpsLink = (hostMatches: (url: URL) => boolean) => z.string().trim().max(
 export const ProjectBuildInput = z.strictObject({
   build_brief: z.string().trim().max(2400).transform(v => v || null),
   build_session_url: httpsLink(u => u.hostname === "claude.ai" && u.pathname.startsWith("/code/")),
-  build_preview_url: httpsLink(u => u.hostname.endsWith(".vercel.app") && !u.search),
+  build_preview_url: httpsLink(u => (u.hostname.endsWith(".vercel.app") || u.hostname.endsWith(".vercel.run")) && !u.search),
   build_pr_url: httpsLink(u => u.hostname === "github.com" && /^\/[^/]+\/[^/]+\/pull\/\d+\/?$/.test(u.pathname)),
   build_evidence: z.string().trim().max(2400).transform(v => v || null),
 });
