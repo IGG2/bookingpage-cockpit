@@ -18,3 +18,15 @@ describe("infrastructure usage", () => {
     expect(parseSnapshot(JSON.stringify({...example,projects:[{...example.projects[0],costUsd:-2}]}))).toBeNull();
   });
 });
+
+describe("project product grouping",()=>{
+  it("uses explicit type before generic names and leaves ambiguous projects unclassified", async()=>{
+    const {groupProjects,projectProductType}=await import("../src/lib/infrastructure");
+    const p={name:"demo booking",provider:"Vercel",category:"demo" as const,costUsd:null};
+    expect(projectProductType({...p,productType:"website"})).toBe("website");
+    expect(projectProductType({...p,name:"demo-webshop"})).toBe("webshop");
+    expect(projectProductType({...p,name:"ambiguous"})).toBe("onbevestigd");
+    expect(groupProjects([p,{...p,productType:"webshop"}]).map(g=>[g.type,g.projects.length])).toEqual([["webshop",1],["bookingpage",1]]);
+    expect(parseSnapshot(JSON.stringify({...example,projects:[{...p,productType:"invalid"}]}))).toBeNull();
+  });
+});

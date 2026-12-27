@@ -1,7 +1,10 @@
 /** Pure, shared parsing and capacity logic. No environment or provider secrets. */
 export type Metric = { name: string; used: number | null; limit: number | null; unit: string; note?: string };
 export type Service = { name: string; plan: string; url: string; costUsd: number | null; metrics: Metric[]; note?: string };
-export type Project = { name: string; provider: string; category: "productie" | "demo" | "intern" | "archief" | "onbevestigd"; client?: string; costUsd: number | null };
+export const productTypes = ["webshop","bookingpage","website","offertes","platform","overig","onbevestigd"] as const;
+export type ProductType = (typeof productTypes)[number];
+export const productLabels: Record<ProductType,string> = {webshop:"Webshops",bookingpage:"Bookingpages",website:"Websites",offertes:"Offertesystemen",platform:"Interne systemen & platforms",overig:"Overige projecten",onbevestigd:"Nog te classificeren"};
+export type Project = { productType?: ProductType; name: string; provider: string; category: "productie" | "demo" | "intern" | "archief" | "onbevestigd"; client?: string; costUsd: number | null };
 export type Snapshot = { capturedAt: string; period: string; services: Service[]; projects: Project[] };
 export type CapacityLevel = "unknown" | "normal" | "warning" | "high" | "critical";
 export const capacity = (m: Metric): { percent: number | null; level: CapacityLevel } => {
@@ -24,7 +27,20 @@ const link = (v: unknown) => {
 };
 const metric = (v: unknown) => obj(v) && str(v.name) && num(v.used) && num(v.limit) && str(v.unit) && optional(v.note);
 const service = (v: unknown) => obj(v) && str(v.name) && str(v.plan) && link(v.url) && num(v.costUsd) && optional(v.note) && Array.isArray(v.metrics) && v.metrics.length <= 100 && v.metrics.every(metric);
-const project = (v: unknown) => obj(v) && str(v.name) && str(v.provider) && typeof v.category === "string" && category.includes(v.category) && num(v.costUsd) && optional(v.client);
+export function projectProductType(p: Project): ProductType {
+  if (p.productType) return p.productType;
+  const tokens = p.name.toLowerCase().split(/[^a-z0-9]+/);
+  if (tokens.includes("webshop") || tokens.includes("ecommerce")) return "webshop";
+  if (tokens.includes("offerte") || tokens.includes("offertes") || tokens.includes("quotation")) return "offertes";
+  if (tokens.includes("cockpit") || tokens.includes("platform") || tokens.includes("wfm") || tokens.includes("hrm")) return "platform";
+  if (tokens.includes("booking")) return "bookingpage";
+  if (tokens.includes("website") || tokens.includes("marketing")) return "website";
+  return "onbevestigd";
+}
+export function groupProjects(projects: Project[]) {
+  return productTypes.map(type=>({type,label:productLabels[type],projects:projects.filter(p=>projectProductType(p)===type)})).filter(g=>g.projects.length>0);
+}
+const project = (v: unknown) => obj(v) && str(v.name) && str(v.provider) && typeof v.category === "string" && category.includes(v.category) && num(v.costUsd) && optional(v.client) && (v.productType === undefined || (typeof v.productType === "string" && productTypes.some(type=>type===v.productType)));
 export function parseSnapshot(raw: string | undefined): Snapshot | null {
   if (!raw || raw.length > 250000) return null;
   try {
@@ -41,5 +57,5 @@ export const example: Snapshot = {
     { name: "Better Stack", plan: "Voorbeeld", url: "https://betterstack.com", costUsd: 0, metrics: [{name:"Monitors",used:9,limit:10,unit:"monitors"}] },
     { name: "GitHub", plan: "Voorbeeld", url: "https://github.com", costUsd: 0, metrics: [{name:"Actions",used:7,limit:10,unit:"USD"}] },
   ],
-  projects: [{name:"Voorbeeld booking",provider:"Vercel",category:"demo",client:"Voorbeeldklant",costUsd:null},{name:"Voorbeeld cockpit",provider:"Supabase",category:"intern",costUsd:0}],
+  projects: [{name:"Voorbeeld booking",provider:"Vercel",category:"demo",productType:"bookingpage",client:"Voorbeeldklant",costUsd:null},{name:"Voorbeeld cockpit",provider:"Supabase",category:"intern",productType:"platform",costUsd:0},{name:"Voorbeeld winkel",provider:"Vercel",category:"demo",productType:"webshop",costUsd:null},{name:"Voorbeeld website",provider:"Vercel",category:"demo",productType:"website",costUsd:null}],
 };
