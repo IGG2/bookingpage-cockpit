@@ -17,6 +17,7 @@ export function ProjectBuildPanel({ id, values, brief }: {
   const [pending, start] = useTransition();
   const [status, setStatus] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showBrief, setShowBrief] = useState(false);
   return (
     <details className="space-y-2">
       <summary className="cursor-pointer text-xs text-accent">Bouwopdracht en tests</summary>
@@ -42,13 +43,15 @@ export function ProjectBuildPanel({ id, values, brief }: {
         <button className="btn-primary" disabled={pending}>Bewaar bouwgegevens</button>
         <p role="status" className="text-xs">{status}</p>
       </form>
-      <details>
+      <details onToggle={event => setShowBrief(event.currentTarget.open)}>
         <summary className="cursor-pointer text-xs text-muted">Opdracht voor Claude of Codex</summary>
-        <textarea aria-label="Kopieerbare bouwopdracht" className="input text-xs" readOnly value={brief} rows={5}/>
-        <button type="button" className="btn-ghost" onClick={async () => {
-          try { await navigator.clipboard.writeText(brief); setCopied(true); }
-          catch { setCopied(false); }
-        }}>{copied ? "Gekopieerd" : "Kopieer opdracht"}</button>
+        {showBrief && <>
+          <textarea aria-label="Kopieerbare bouwopdracht" className="input text-xs" readOnly value={brief} rows={5}/>
+          <button type="button" className="btn-ghost" onClick={async () => {
+            try { await navigator.clipboard.writeText(brief); setCopied(true); }
+            catch { setCopied(false); }
+          }}>{copied ? "Gekopieerd" : "Kopieer opdracht"}</button>
+        </>}
       </details>
     </details>
   );

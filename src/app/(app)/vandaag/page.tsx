@@ -119,7 +119,6 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             </Link>)}
           </div>
           <p className="text-xs text-muted">Eerste pitches tellen bij bevestigde bezorging. Opvolgingen tellen bij registratie of bezorging. {!agent && "Verzendlog tijdelijk onbeschikbaar."}</p>
-          <SalesSettings goals={targets} available={data.salesSettings.available} />
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {(Object.keys(laneLabels) as PlanLane[]).map(l=><Link key={l} href={`/vandaag?lane=${l}#verkoopacties`} aria-current={lane===l?"page":undefined} className={`card min-w-0 flex items-center justify-between gap-2 p-3 text-sm ${lane===l?"border-accent!":""}`}><span>{laneLabels[l]}</span><strong className="tabular-nums">{plan.counts[l]}</strong></Link>)}
           </div>
@@ -181,6 +180,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
           {briefing.more > 0 && <p className="mt-1 text-xs text-muted">En nog {briefing.more} — zie <Link href={tasksHref()} className="text-accent hover:underline">opdrachten</Link> en <Link href="/pipeline" className="text-accent hover:underline">pipeline</Link>.</p>}
         </div>
       </section>
+      <SalesSettings goals={targets} available={data.salesSettings.available} />
 
       <section className="card scroll-mt-4" id="werkvoorraad" data-testid="werkvoorraad" aria-labelledby="werkvoorraad-titel">
         <h2 id="werkvoorraad-titel" className="card-title">Werkvoorraad <span className="text-muted font-normal" data-testid="werkvoorraad-aantal">{allWork.length} {allWork.length === 1 ? "deal" : "deals"}</span></h2>

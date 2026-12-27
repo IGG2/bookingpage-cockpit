@@ -5,6 +5,7 @@ test("van klantkaart naar bouwplan, projectbewijs en verkoopinstellingen", async
   await reset(request, "demo");
   await page.goto("/pipeline?tab=wacht");
   await page.locator("article", { hasText: "Salon Glow" }).getByRole("link", { name: "Klantkaart openen" }).click();
+  await expect(page).toHaveURL(/\/pipeline\?kaart=/);
   const dealUrl = page.url();
   await page.getByRole("button", { name: "Product", exact: true }).click();
   await page.getByLabel("Projecttype").selectOption("booking");
