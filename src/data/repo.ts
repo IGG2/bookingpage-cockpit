@@ -1,11 +1,15 @@
 import type { ProspectRow } from "@/lib/prospects";
-import type { Channel, Contact, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
+import type { Channel, Contact, CustomerAppointment, Deal, DealStage, FxRate, Goal, IntakeRun, Note, Payment, Project, RoutineCheck, Subscription, Task, Touchpoint } from "@/lib/types";
 
 export type Tables = {
   contacts: Contact; deals: Deal; touchpoints: Touchpoint; projects: Project; payments: Payment;
-  subscriptions: Subscription; fx_rates: FxRate & { id: string }; goals: Goal; notes: Note; tasks: Task;
+  subscriptions: Subscription; fx_rates: FxRate & { id: string }; goals: Goal; notes: Note; tasks: Task; customer_appointments: CustomerAppointment;
 };
 export type Table = keyof Tables;
+export type RowMatch<T extends Table> = {
+  column: Extract<keyof Tables[T], "id" | "contact_id" | "deal_id" | "project_id">;
+  values: readonly string[];
+};
 export type NewRow<T extends Table> = Omit<Partial<Tables[T]>, "id">;
 export type IntakeKeyInfo = { id: string; label: string; key_prefix: string; created_at: string; revoked_at: string | null; last_used_at: string | null };
 export type ImportedProspect = Omit<ProspectRow, "row">;
@@ -20,7 +24,9 @@ export type ContactMoment = {
 
 /** Opslag-interface; zelfde contract voor Supabase en de in-memory demo. */
 export interface Repo {
-  list<T extends Table>(table: T): Promise<Tables[T][]>;
+  list<T extends Table>(table: T, match?: RowMatch<T>): Promise<Tables[T][]>;
+  listCustomerAppointments(contactId: string): Promise<{ appointments: CustomerAppointment[]; available: boolean }>;
+  setCustomerAppointmentStatus(contactId: string, appointmentId: string, status: CustomerAppointment["status"]): Promise<boolean>;
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
   saveBookingQuoteNote(note: Pick<Note, "id" | "contact_id" | "body">): Promise<Note>;
   update<T extends Table>(table: T, id: string, patch: Partial<Tables[T]>): Promise<void>;

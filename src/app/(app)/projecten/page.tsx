@@ -2,6 +2,8 @@ import { SectionNav } from "@/components/ui/SectionNav";
 import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { getRepo } from "@/data";
+import { matchingRows } from "@/data/customer-dossier";
+import { customerHref } from "@/lib/customer-dossier";
 import { AddProject, EditProject, StageSelect } from "@/components/projects/ProjectControls";
 import { ProjectStatus } from "@/components/projects/ProjectStatus";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -14,6 +16,8 @@ export const dynamic = "force-dynamic";
 export default async function ProjectenPage() {
   const repo = await getRepo();
   const [projects, tasks] = await Promise.all([repo.list("projects"), repo.list("tasks")]);
+  const dealIds = [...new Set(projects.flatMap(project => project.deal_id ? [project.deal_id] : []))];
+  const customers = new Map((await matchingRows(repo, "deals", "id", dealIds)).map(deal => [deal.id, deal.contact_id]));
   const today = localDay(new Date());
   const taskProgress = new Map<string, { total: number; done: number; blocked: number }>();
   for (const task of tasks) {
@@ -44,6 +48,7 @@ export default async function ProjectenPage() {
                     const days = p.deadline ? differenceInCalendarDays(parseISO(p.deadline), parseISO(today)) : null;
                     const urgent = days !== null && days < 3 && stage !== "live" && stage !== "onderhoud";
                     const progress = taskProgress.get(p.id);
+                    const contactId = p.deal_id ? customers.get(p.deal_id) : undefined;
                     return (
                       <article key={p.id} id={`project-${p.id}`} className="card scroll-mt-4 p-3 text-sm space-y-2">
                         <div className="font-medium">{p.name}</div>
@@ -72,6 +77,7 @@ export default async function ProjectenPage() {
                         <Link href={tasksHref({ project: p.id })} className="block text-xs text-accent hover:underline">
                           {progress ? `${progress.done} van ${progress.total} opdrachten afgerond` : "Opdrachten bekijken"}
                         </Link>
+                        {contactId && <Link href={customerHref(contactId)} className="block text-xs text-accent hover:underline">Klantdossier</Link>}
                         <StageSelect id={p.id} name={p.name} stage={p.stage} />
                         <EditProject p={p} />
                       </article>

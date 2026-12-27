@@ -8,7 +8,7 @@ import { WEBSITE_CASES } from "@/lib/intake";
 const TABLES = [
   "workspaces", "workspace_members", "contacts", "deals", "touchpoints", "projects",
   "payments", "subscriptions", "fx_rates", "goals", "routine_checks", "notes",
-  "tasks", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
+  "tasks", "customer_appointments", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
 ];
 let db: PGlite;
 
@@ -133,6 +133,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261214132238_outreach_agent.sql",
     "20261214133729_booking_pitch.sql",
     "20261215133029_sales_workspace.sql",
+    "20261227161000_customer_appointments.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -803,4 +804,34 @@ test("template-batch met projectbinding: RLS, samengestelde FK en conflict neger
     await expect(db.query(sql,[foreign,f,"Fout",`tpl/${f}/quality`])).rejects.toThrow(/row-level security/);
     expect((await db.query("select id from tasks where project_id=$1",[f])).rows).toHaveLength(0);
   } finally { await db.exec("reset role"); }
+});
+
+
+test("klantafspraken zijn werkruimtegebonden en leden kunnen uitsluitend de status muteren", async () => {
+  const a = crypto.randomUUID(), b = crypto.randomUUID(), wa = crypto.randomUUID(), wb = crypto.randomUUID();
+  const ca = crypto.randomUUID(), cb = crypto.randomUUID();
+  await db.query("insert into auth.users values ($1), ($2)", [a, b]);
+  await db.query("insert into workspaces (id, name) values ($1, 'Fictief A'), ($2, 'Fictief B')", [wa, wb]);
+  await db.query("insert into workspace_members (workspace_id, user_id) values ($1,$2), ($3,$4)", [wa, a, wb, b]);
+  await db.query("insert into contacts (id, workspace_id, name) values ($1,$2,'Voorbeeldzaak A'), ($3,$4,'Voorbeeldzaak B')", [ca, wa, cb, wb]);
+  const insert = (workspace: string, contact: string) => db.query<{ id: string }>(
+    "insert into customer_appointments (workspace_id, contact_id, title, scheduled_on, scheduled_time) values ($1,$2,'Testafspraak','2027-01-04','10:00') returning id",
+    [workspace, contact],
+  );
+  const id = await asUser(a, async () => {
+    const created = await insert(wa, ca);
+    await expect(insert(wa, cb)).rejects.toMatchObject({ code: "23503" });
+    await expect(insert(wb, cb)).rejects.toMatchObject({ code: "42501" });
+    await expect(db.query("update customer_appointments set contact_id = $1 where id = $2", [cb, created.rows[0].id]))
+      .rejects.toMatchObject({ code: "42501" });
+    return created.rows[0].id;
+  });
+  await asUser(b, async () => {
+    expect((await db.query("select id from customer_appointments where id = $1", [id])).rows).toEqual([]);
+    expect((await db.query("update customer_appointments set status = 'geannuleerd' where id = $1 returning id", [id])).rows).toEqual([]);
+  });
+  await asUser(a, async () => {
+    expect((await db.query("update customer_appointments set status = 'afgerond' where id = $1 returning status", [id])).rows)
+      .toEqual([{ status: "afgerond" }]);
+  });
 });

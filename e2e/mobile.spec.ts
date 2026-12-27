@@ -36,3 +36,20 @@ test("mobiele templatebibliotheek: navigatie, configuratie en preview zonder hor
   await page.screenshot({ path: "test-results/template-studio-mobile.png", fullPage: true, animations: "disabled" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test("mobiel: klant zoeken en alle dossieronderdelen openen", async ({ page, request }) => {
+  const resetResult = await request.post("/api/demo/reset?seed=klantdossier");
+  expect(resetResult.ok()).toBe(true);
+  await page.goto("/klanten");
+  await page.getByLabel("Klant zoeken").fill("nagelstudio");
+  await page.getByRole("button", { name: "Zoeken", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Ander voorbeeldcontact" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Voorbeeld Nagelstudio/ }).click();
+  const nav = page.getByRole("navigation", { name: "Onderdelen klantdossier" });
+  await expect(nav.getByRole("link")).toHaveCount(6);
+  await nav.getByRole("link", { name: /Afspraken/ }).click();
+  await expect(page).toHaveURL(/#afspraken$/);
+  await expect(page.getByRole("region", { name: "Afspraken" })).toContainText("10:30 uur (Suriname)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/klantdossier-mobile.png", fullPage: true, animations: "disabled" });
+});

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { customerHref } from "@/lib/customer-dossier";
 import { dealHref } from "@/lib/today";
 import { useState, useTransition } from "react";
 import { updateDealAction } from "@/data/actions";
@@ -84,9 +85,11 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
       </select>
       {!focused && <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href={dealHref(deal.id)} className="text-xs font-medium text-accent hover:underline">Klantkaart openen</Link>
+        <Link href={customerHref(deal.contact_id)} className="text-xs font-medium text-accent hover:underline">Klantdossier</Link>
         <button type="button" className="text-xs text-accent min-h-9" data-testid="kaart-acties" aria-expanded={expanded} onClick={() => setExpanded(v=>!v)}>{expanded ? "Acties verbergen" : "Contact en acties"}</button>
       </div>}
       {focused && <nav aria-label="Klantkaart onderdelen" className="flex flex-wrap gap-2 border-b border-line pb-3">
+        <Link href={customerHref(deal.contact_id)} className="chip min-h-10">Klantdossier</Link>
         {sections.map(s=><button type="button" key={s} aria-pressed={section===s} onClick={()=>setSection(s)} className={`chip min-h-10 ${section===s?"bg-ink! text-white!":""}`}>{s}</button>)}
       </nav>}
       {focused && section==="Overzicht" && <section className="space-y-3" data-testid="klant-overzicht">

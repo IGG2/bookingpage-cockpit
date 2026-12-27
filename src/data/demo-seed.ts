@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { bookingQuoteNote, bookingQuoteText, DEFAULT_BOOKING_QUOTE } from "@/lib/booking-quotes";
 import type { Table, NewRow } from "./repo";
 import { addDays, format } from "date-fns";
 import { MemoryRepo } from "./memory-repo";
@@ -100,4 +101,36 @@ export async function seedWerkdag(repo: MemoryRepo) {
       focus_bron: "Instagram-bedrijfsprofielen", focus_wijk: "Centrum, Zorg en Hoop", focus_branche: "Barbershops",
       bronproblemen: [{ bron: "bedrijvengids.example", reden: "niet_bereikbaar" }], met_verslag: true },
   );
+}
+
+
+/** Losse demowerkruimte met voorbeeldmateriaal voor de zes dossieronderdelen. */
+export async function seedCustomerDossier(repo: MemoryRepo) {
+  const name = process.env.COCKPIT_DEMO_CUSTOMER_NAME?.trim().slice(0, 80) || "Voorbeeld Nagelstudio";
+  const contact = await fixture(repo, "contacts", "customer-dossier", { name, industry: "Nagelstudio" });
+  const deal = await fixture(repo, "deals", "customer-dossier", {
+    contact_id: contact.id, service: "booking", stage: "demo", next_action: "Bespreek de pilot",
+    next_action_date: d(3), demo_booked_on: d(-2),
+  });
+  const project = await fixture(repo, "projects", "customer-dossier", {
+    deal_id: deal.id, name: "Bookingpage · proefproject", type: "booking", stage: "bouw",
+  });
+  await Promise.all([
+    fixture(repo, "touchpoints", "customer-dossier", {
+      contact_id: contact.id, deal_id: deal.id, at: ts(-1), channel: "whatsapp", direction: "in", note: "Bedankt, ik wil de demo bekijken.",
+    }),
+    fixture(repo, "notes", "customer-dossier", {
+      contact_id: contact.id, body: bookingQuoteNote(deal.id, DEFAULT_BOOKING_QUOTE, bookingQuoteText(name, DEFAULT_BOOKING_QUOTE)),
+    }),
+    fixture(repo, "tasks", "customer-dossier", {
+      project_id: project.id, workstream: "klantwerk", title: "Controleer de proefboeking", status: "bezig", next_step: "Open de testagenda.",
+    }),
+    fixture(repo, "payments", "customer-dossier", {
+      deal_id: deal.id, project_id: project.id, amount_cents: 100000, currency: "SRD", status: "verwacht", type: "aanbetaling", date: d(5),
+    }),
+    fixture(repo, "customer_appointments", "customer-dossier", {
+      contact_id: contact.id, title: "Demo bespreken", scheduled_on: d(3), scheduled_time: "10:30", status: "gepland",
+    }),
+    fixture(repo, "contacts", "customer-dossier-empty", { name: "Ander voorbeeldcontact" }),
+  ]);
 }

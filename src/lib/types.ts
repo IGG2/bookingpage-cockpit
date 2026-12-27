@@ -103,6 +103,10 @@ export type Task = {
   created_at: string;
   updated_at: string;
 };
+export type CustomerAppointment = {
+  id: string; contact_id: string; title: string; scheduled_on: string; scheduled_time: string | null;
+  status: "gepland" | "afgerond" | "geannuleerd"; note: string | null; created_at: string;
+};
 export type Payment = {
   id: string; project_id: string | null; deal_id: string | null; amount_cents: number; currency: Currency; type: PaymentType;
   status: PaymentStatus; date: string;
