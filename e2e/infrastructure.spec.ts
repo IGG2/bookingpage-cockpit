@@ -26,3 +26,11 @@ test("productgroepen en omgevingsfilter werken samen", async ({ page })=>{
   await page.getByRole("navigation",{name:"Filter projecttype"}).getByRole("link",{name:"intern",exact:true}).click();
   await expect(page.getByText("Geen projecten in deze selectie.")).toBeVisible();
 });
+
+test("account en staging filters isoleren fictieve projectgroepen",async({page})=>{
+  await page.goto("/infrastructure");
+  await page.getByRole("navigation",{name:"Filter account"}).getByRole("link",{name:"Voorbeeld A"}).click();
+  await page.getByRole("navigation",{name:"Filter projecttype"}).getByRole("link",{name:"staging",exact:true}).click();
+  await expect(page.getByRole("cell",{name:"Voorbeeld staging"})).toBeVisible();
+  await expect(page.getByRole("cell",{name:"Voorbeeld productie"})).toHaveCount(0);
+});

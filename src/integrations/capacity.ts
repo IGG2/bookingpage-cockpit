@@ -21,7 +21,7 @@ const safeLimit = (value: string | undefined): number | null => {
 const validLimit = (n: number | null | undefined) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : null;
 const base = (provider: LiveCapacity["provider"], c: Config, status: LiveCapacity["status"], note: string, used: number | null = null): LiveCapacity => ({
   provider, status, observedAt: status === "ok" ? new Date().toISOString() : null, note,
-  metric: {name: provider === "Supabase" ? "Actieve projecten in organisatie" : "Projectplaatsen", used, limit: validLimit(c.limit), unit: "projecten"},
+  metric: {name: provider === "Supabase" ? "Actieve projecten in organisatie" : "Projectplaatsen", used, limit: provider==="Supabase" ? null : validLimit(c.limit), unit: "projecten"},
 });
 async function readJson(read: Read, url: URL, token: string, signal: AbortSignal): Promise<unknown> {
   // Vaste provider-origin, geen redirects, geen cache of logging van token/response.
@@ -31,7 +31,7 @@ async function readJson(read: Read, url: URL, token: string, signal: AbortSignal
 }
 
 export async function readVercelCapacity(c: Config, read: Read = fetch): Promise<LiveCapacity> {
-  const note = "Projecttelling voor het ingestelde team, inclusief gepauzeerde projecten. Limiet is afzonderlijk geconfigureerd.";
+  const note = "Projecttelling voor het ingestelde team (volledige team-leestoegang vereist), inclusief gepauzeerde projecten. Limiet is afzonderlijk geconfigureerd.";
   if (!c.token || !c.scope) return base("Vercel", c, "unconfigured", "Read-only teamkoppeling ontbreekt.");
   try {
     const ids = new Set<string>();
@@ -50,7 +50,10 @@ export async function readVercelCapacity(c: Config, read: Read = fetch): Promise
         ids.add(p.id);
       }
       const next = payload.pagination.next;
-      if (next === null || next === undefined) return base("Vercel",c,"ok",note,ids.size);
+      if (next === null || next === undefined) {
+        if (next===undefined && payload.projects.length===100) throw new Error("Paginering ontbreekt");
+        return base("Vercel",c,"ok",note,ids.size);
+      }
       if ((typeof next !== "string" && typeof next !== "number") || !String(next) || cursors.has(String(next))) throw new Error("Ongeldige paginering");
       cursor = String(next); cursors.add(cursor);
     }
@@ -59,7 +62,7 @@ export async function readVercelCapacity(c: Config, read: Read = fetch): Promise
 }
 
 export async function readSupabaseCapacity(c: Config, read: Read = fetch): Promise<LiveCapacity> {
-  const note = "Alle niet-gepauzeerde projecten in de ingestelde organisatie; de Free-limiet geldt ook over andere organisaties waar je eigenaar/beheerder bent. Controleer die afzonderlijk.";
+  const note = "Niet-gepauzeerde projecten binnen de ingestelde organisatie. Vrije accountbrede Free-slots zijn niet vastgesteld.";
   if (!c.token || !c.scope) return base("Supabase",c,"unconfigured","Read-only organisatiekoppeling ontbreekt.");
   try {
     const payload = await readJson(read,new URL("https://api.supabase.com/v1/projects"),c.token,AbortSignal.timeout(8000));
@@ -72,6 +75,8 @@ export async function readSupabaseCapacity(c: Config, read: Read = fetch): Promi
       if (p.organization_slug !== c.scope) continue;
       if (ids.has(p.ref)) throw new Error("Dubbel project");
       ids.add(p.ref);
+      if (!["ACTIVE_HEALTHY","ACTIVE_UNHEALTHY","COMING_UP","GOING_DOWN","INACTIVE","REMOVED","RESTORING","UPGRADING","PAUSING","RESUMING"].includes(p.status)) throw new Error("Onbekende projectstatus");
+      if (p.status === "REMOVED") continue;
       if (p.status !== "INACTIVE") used++;
       if (p.name === "bp-platform-staging") {
         if (staged !== "niet aangetroffen") throw new Error("Dubbele staging");
@@ -85,7 +90,7 @@ export async function readSupabaseCapacity(c: Config, read: Read = fetch): Promi
 
 export const demoCapacity: LiveCapacity[] = [
   {...base("Vercel",{limit:200},"ok","Fictieve meting — geen provideraanroep.",12),observedAt:null},
-  {...base("Supabase",{limit:2},"ok","Fictieve meting — geen provideraanroep.",2),observedAt:null,staging:"niet aangetroffen"},
+  {...base("Supabase",{},"ok","Fictieve meting — geen provideraanroep.",2),observedAt:null,staging:"niet aangetroffen"},
 ];
 /** Alleen aanroepen NA server-side eigenaarscontrole. Preview en demo mogen nooit providers aanspreken. */
 export async function liveCapacity(demo: boolean, env: Record<string, string | undefined> = process.env, read: Read = fetch): Promise<LiveCapacity[]> {
@@ -93,6 +98,6 @@ export async function liveCapacity(demo: boolean, env: Record<string, string | u
   if (env.VERCEL_ENV !== "production" || env.INFRA_LIVE_ENABLED !== "1") return [];
   return Promise.all([
     readVercelCapacity({token:env.INFRA_VERCEL_READ_TOKEN,scope:env.INFRA_VERCEL_TEAM_ID,limit:safeLimit(env.INFRA_VERCEL_PROJECT_LIMIT)},read),
-    readSupabaseCapacity({token:env.INFRA_SUPABASE_READ_TOKEN,scope:env.INFRA_SUPABASE_ORG_SLUG,limit:safeLimit(env.INFRA_SUPABASE_PROJECT_LIMIT)},read),
+    readSupabaseCapacity({token:env.INFRA_SUPABASE_READ_TOKEN,scope:env.INFRA_SUPABASE_ORG_SLUG},read),
   ]);
 }

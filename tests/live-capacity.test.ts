@@ -29,13 +29,16 @@ describe("live capacity — provider requests are mocked",()=>{
   });
   it("limits Supabase to the configured org, excludes paused but accounts for staging",async()=>{
     const read = vi.fn().mockResolvedValue(response([sb("p1","primary","ACTIVE_HEALTHY"),sb("p2","old","INACTIVE"),
-      sb("p3","bp-platform-staging","ACTIVE_HEALTHY"),sb("p4","other","ACTIVE_HEALTHY","other_org")]));
-    expect(await readSupabaseCapacity(supabase,read)).toMatchObject({status:"ok",metric:{used:2,limit:2},staging:"actief"});
+      sb("p3","bp-platform-staging","ACTIVE_HEALTHY"),sb("deleted","obsolete","REMOVED"),sb("p4","other","ACTIVE_HEALTHY","other_org")]));
+    expect(await readSupabaseCapacity(supabase,read)).toMatchObject({status:"ok",metric:{used:2,limit:null},staging:"actief"});
     expect(read).toHaveBeenCalledWith("https://api.supabase.com/v1/projects",expect.objectContaining({method:"GET",cache:"no-store",redirect:"error"}));
   });
   it("does not claim free slots for inaccessible org or invalid payload",async()=>{
     for (const payload of [[],[sb("p","other","ACTIVE_HEALTHY","other_org")],{},[{ref:"p"}]]) {
       expect(await readSupabaseCapacity(supabase,vi.fn().mockResolvedValue(response(payload)))).toMatchObject({status:"unavailable",metric:{used:null}});
+    }
+    for (const status of ["UNKNOWN","UNRECOGNIZED"]) {
+      expect(await readSupabaseCapacity(supabase,vi.fn().mockResolvedValue(response([sb("p","example",status)])))).toMatchObject({status:"unavailable",metric:{used:null,limit:null}});
     }
     const r=await readSupabaseCapacity(supabase,vi.fn().mockResolvedValue(response([sb("p","bp-platform-staging","COMING_UP")])));
     expect(r.staging).toBe("status controleren");
@@ -48,6 +51,9 @@ describe("live capacity — provider requests are mocked",()=>{
     expect(await liveCapacity(false,{VERCEL_ENV:"production"},read)).toEqual([]);
     expect(await liveCapacity(false,{VERCEL_ENV:"production",INFRA_LIVE_ENABLED:"1"},read)).toMatchObject([{status:"unconfigured"},{status:"unconfigured"}]);
     expect(read).not.toHaveBeenCalled();
+  });
+  it("rejects a full Vercel page without pagination metadata", async()=>{
+    expect(await readVercelCapacity(vercel,vi.fn().mockResolvedValue(response({projects:Array.from({length:100},(_,i)=>project("p"+i)),pagination:{count:100}})))).toMatchObject({status:"unavailable",metric:{used:null}});
   });
   it("reports a missing limit as unknown even with legitimate usage",async()=>{
     const result = await readVercelCapacity({...vercel,limit:null},vi.fn().mockResolvedValue(response({projects:[project("p1")],pagination:{count:1}})));
