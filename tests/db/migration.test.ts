@@ -8,7 +8,7 @@ import { WEBSITE_CASES } from "@/lib/intake";
 const TABLES = [
   "workspaces", "workspace_members", "contacts", "deals", "touchpoints", "projects",
   "payments", "subscriptions", "fx_rates", "goals", "routine_checks", "notes",
-  "tasks", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
+  "tasks", "project_ai_runs", "outreach_agent_settings", "outreach_enrollments", "outreach_deliveries", "outreach_optouts",
 ];
 let db: PGlite;
 
@@ -133,6 +133,7 @@ test("migratieversies zijn uniek en volgen de live historie", () => {
     "20261214132238_outreach_agent.sql",
     "20261214133729_booking_pitch.sql",
     "20261215133029_sales_workspace.sql",
+    "20261227150000_project_ai_runs.sql",
   ]);
   expect([...versions].sort()).toEqual(versions);
 });
@@ -803,4 +804,42 @@ test("template-batch met projectbinding: RLS, samengestelde FK en conflict neger
     await expect(db.query(sql,[foreign,f,"Fout",`tpl/${f}/quality`])).rejects.toThrow(/row-level security/);
     expect((await db.query("select id from tasks where project_id=$1",[f])).rows).toHaveLength(0);
   } finally { await db.exec("reset role"); }
+});
+
+
+test("AI-opdrachten bewaren de projectfase, laten maar één actieve run toe en vereisen eigen werkruimte en beoordeling", async () => {
+  const a = crypto.randomUUID(), b = crypto.randomUUID();
+  const ws1 = crypto.randomUUID(), ws2 = crypto.randomUUID();
+  const project = crypto.randomUUID(), task = crypto.randomUUID(), run = crypto.randomUUID();
+  await db.query("insert into auth.users values ($1), ($2)", [a, b]);
+  await db.query("insert into workspaces(id, name) values ($1, 'Voorbeeld A'), ($2, 'Voorbeeld B')", [ws1, ws2]);
+  await db.query("insert into workspace_members values ($1, $2), ($3, $4)", [ws1, a, ws2, b]);
+  await db.query("insert into projects(id, workspace_id, name, stage) values ($1, $2, 'Voorbeeldproject', 'bouw')", [project, ws1]);
+  await db.query("insert into tasks(id, workspace_id, project_id, title, workstream) values ($1, $2, $3, 'Testplan', 'klantwerk')", [task, ws1, project]);
+  const start = (user: string, id: string) => db.query(
+    "select r.id, r.phase::text from start_project_ai_run($1,$2,$3,$4,'claude','Maak een testplan voor deze fictieve site.') r",
+    [ws1, user, task, id],
+  );
+  await db.exec("set role service_role");
+  try {
+    await expect(start(b, run)).rejects.toThrow("Geen toegang");
+    expect((await start(a, run)).rows).toEqual([{ id: run, phase: "bouw" }]);
+    expect((await start(a, crypto.randomUUID())).rows).toEqual([{ id: null, phase: null }]);
+    const finish = await db.query("select finish_project_ai_run($1,$2,$3,'Resultaat uit test',null) as saved", [ws1, task, run]);
+    expect(finish.rows).toEqual([{ saved: true }]);
+  } finally { await db.exec("reset role"); }
+
+  await asUser(b, async () => {
+    expect((await db.query("select id from project_ai_runs where id = $1", [run])).rows).toEqual([]);
+    await expect(db.query("select review_project_ai_run($1,$2,$3,true)", [ws1, task, run])).rejects.toThrow("Geen toegang");
+  });
+  await asUser(a, async () => {
+    await expect(db.query("select finish_project_ai_run($1,$2,$3,'Vervalst',null)", [ws1, task, run])).rejects.toThrow(/permission denied/);
+    expect((await db.query("select status from tasks where id = $1", [task])).rows).toEqual([{ status: "te_doen" }]);
+    expect((await db.query("select review_project_ai_run($1,$2,$3,true) as saved", [ws1, task, run])).rows).toEqual([{ saved: true }]);
+    expect((await db.query("select review_project_ai_run($1,$2,$3,true) as saved", [ws1, task, run])).rows).toEqual([{ saved: false }]);
+    expect((await db.query("select status from tasks where id = $1", [task])).rows).toEqual([{ status: "afgerond" }]);
+    expect((await db.query("select status, reviewed_by from project_ai_runs where id = $1", [run])).rows)
+      .toEqual([{ status: "approved", reviewed_by: a }]);
+  });
 });

@@ -63,3 +63,11 @@ jobs:
           path: test-results/template-studio-*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Bewaar synthetische AI-opdracht screenshots
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: crm-ai-screenshots
+          path: test-results/crm-ai-opdracht-*.png
+          if-no-files-found: ignore
+          retention-days: 7

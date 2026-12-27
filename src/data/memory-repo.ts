@@ -1,3 +1,4 @@
+import type { ProjectAiRun } from "@/lib/project-ai";
 import type { IntakeRun, RoutineCheck } from "@/lib/types";
 import type { IntakeReport } from "@/lib/intake";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
@@ -20,8 +21,8 @@ const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
 const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", touchpoints: "at" };
 
 type StoredKey = IntakeKeyInfo & { key_hash: string };
-type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
-export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [], intake_runs: [] });
+type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; projectAiRuns: ProjectAiRun[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
+export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], projectAiRuns: [], intake_keys: [], intake_runs: [] });
 
 /** In-memory opslag voor demo-modus en tests. */
 export class MemoryRepo implements Repo {

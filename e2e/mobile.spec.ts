@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reset } from "./helpers";
 
 test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async ({ page }) => {
   await page.goto("/");
@@ -35,4 +36,19 @@ test("mobiele templatebibliotheek: navigatie, configuratie en preview zonder hor
   await expect(page.getByRole("status")).toContainText("SRD 275,00");
   await page.screenshot({ path: "test-results/template-studio-mobile.png", fullPage: true, animations: "disabled" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+
+test("mobiel: projectopdracht uitvoeren en beoordelen vanuit Cockpit", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/opdrachten");
+  await page.getByRole("link", { name: "AI-uitvoering voor Mobiele boekingsflow testen" }).click();
+  await page.getByLabel("Uit te voeren opdracht").fill("Beschrijf de controles voor het mobiele boekingsformulier.");
+  await page.getByLabel("Ik gebruik fictieve gegevens").check();
+  await page.getByRole("button", { name: "Opdracht starten" }).click();
+  await expect(page.getByText("Klaar voor beoordeling")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/crm-ai-opdracht-mobile.png", fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "Goedkeuren en taak afronden" }).click();
+  await expect(page.getByText("AI-uitvoering · Afgerond")).toBeVisible();
 });
