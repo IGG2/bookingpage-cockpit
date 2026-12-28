@@ -14,6 +14,7 @@ import { isNewDeal, inDailySalesWork, matchesSalesSearch } from "@/lib/sales";
 import { workBucket } from "@/lib/werkvoorraad";
 import { localDay } from "@/lib/today";
 import { CHANNEL_LABELS, CHANNELS } from "@/lib/types";
+import { customerNotes } from "@/lib/customer-notes";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             <Link href="/pipeline" className="chip min-h-9">Hele pipeline</Link>
           </nav>
         </header>
-        {focus ? <FocusCard deal={focus} today={currentDay}
+        {focus ? <FocusCard deal={focus} today={currentDay} notes={customerNotes(data.notes, focus.contact_id)}
           history={data.touchpoints.filter(t=>t.contact_id===focus.contact_id && (t.deal_id===null||t.deal_id===focus.id)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
         /> 
           : <p className="card text-sm text-muted">Deze deal bestaat niet (meer) in deze werkruimte.</p>}

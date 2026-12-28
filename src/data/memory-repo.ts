@@ -33,10 +33,10 @@ export class MemoryRepo implements Repo {
     return this.insertWithId(t, row, crypto.randomUUID());
   }
 
-  async saveBookingQuoteNote(note: Pick<Tables["notes"], "id" | "contact_id" | "body">) {
+  async saveNoteOnce(note: Pick<Tables["notes"], "id" | "contact_id" | "body">) {
     const saved = this.store.notes.find(row => row.id === note.id);
     if (!saved) return this.insertWithId("notes", { contact_id: note.contact_id, body: note.body }, note.id);
-    if (saved.contact_id !== note.contact_id || saved.body !== note.body) throw new Error("Ongeldige offertereferentie");
+    if (saved.contact_id !== note.contact_id || saved.body !== note.body) throw new Error("Ongeldige notitiereferentie");
     return structuredClone(saved);
   }
 

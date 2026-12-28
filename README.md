@@ -51,6 +51,12 @@ en negeert andere tabbladen. Eerst zie je een voorvertoning met **nieuw**, **bes
 Fictieve testbestanden: `tests/fixtures/prospects-fictief*.xlsx` (opnieuw maken met
 `python3 tests/fixtures/make_prospect_fixtures.py`).
 
+### Klantnotities
+
+Open in **Pipeline** een **Klantkaart** en kies **Notities**. Schrijf een interne notitie en kies
+**Notitie opslaan**. Eerdere notities staan er met datum en tijd, nieuwste bovenaan.
+Andere deals voor dezelfde klant tonen dezelfde notities. Algemene notities schrijf je op **Vandaag**.
+
 ### Bookingpage-offertes
 
 Open een klantkaart vanuit **Pipeline** en kies **Bookingpage-offerte**. Kies een pakket, extra agenda’s,

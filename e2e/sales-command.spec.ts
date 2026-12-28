@@ -50,6 +50,46 @@ test("a fixture customer card link survives an independent demo reset", async ({
   await expect(page.getByTestId("pipeline-focus")).toContainText("Salon Glow");
 });
 
+test("klantnotities blijven opgeslagen bij de juiste klant", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.goto("/pipeline?tab=wacht");
+  const otherCard = await page.locator("article", { hasText: "Spa Serene" })
+    .getByRole("link", { name: "Klantkaart openen" }).getAttribute("href");
+  await page.locator("article", { hasText: "Salon Glow" }).getByRole("link", { name: "Klantkaart openen" }).click();
+  const tab = page.getByRole("button", { name: "Notities", exact: true });
+  await tab.click();
+  const panel = page.getByRole("region", { name: "Klantnotities" });
+  const field = panel.getByRole("textbox", { name: "Nieuwe notitie" });
+  const save = panel.getByRole("button", { name: "Notitie opslaan" });
+  await expect(panel).toContainText("Nog geen notities bij deze klant.");
+  await expect(save).toBeDisabled();
+  await field.fill("Wil een extra agenda.\nPlanning vrijdag bespreken.");
+  await page.getByRole("button", { name: "Overzicht", exact: true }).click();
+  await tab.click();
+  await expect(field).toHaveValue("Wil een extra agenda.\nPlanning vrijdag bespreken.");
+  await save.click();
+  await expect(panel.getByRole("status")).toHaveText("Notitie opgeslagen.");
+  await expect(field).toBeEmpty();
+  await expect(panel.locator("li").first()).toContainText("Wil een extra agenda.");
+
+  await field.fill("Dinsdag bellen over de inrichting.");
+  await save.click();
+  await expect(panel.locator("li").first()).toContainText("Dinsdag bellen over de inrichting.");
+  await page.reload();
+  await tab.click();
+  await expect(panel.locator("li")).toHaveCount(2);
+  await expect(panel.locator("li").last()).toContainText("Planning vrijdag bespreken.");
+  await expect(panel.locator("time")).toHaveCount(2);
+  await page.screenshot({ path: "test-results/template-studio-klantnotities-desktop.png", fullPage: true });
+
+  expect(otherCard).toBeTruthy();
+  await page.goto(otherCard!);
+  await tab.click();
+  await expect(panel).toContainText("Nog geen notities bij deze klant.");
+  await page.goto("/vandaag");
+  await expect(page.getByTestId("kaart-vastleggen")).not.toContainText("Dinsdag bellen over de inrichting.");
+});
+
 test("reply suggestion requires a separate explicit save", async ({page,request})=>{
   await reset(request,"demo");
   await page.goto("/verkoop/reacties");

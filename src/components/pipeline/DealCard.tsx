@@ -11,20 +11,21 @@ import { formatInTimeZone } from "date-fns-tz";
 import { TZ } from "@/lib/today";
 import { SALES_OUTCOME_LABELS } from "@/lib/sales";
 import { ContactPlan } from "./ContactPlan";
+import { CustomerNotesPanel } from "./CustomerNotesPanel";
 import { DealMoneyPanel } from "./DealMoneyPanel";
 import { ReminderPanel } from "./ReminderPanel";
 import { TAB_COLORS, WAIT_COLORS } from "@/lib/board";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { localDay } from "@/lib/today";
-import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type ServiceType, type Touchpoint } from "@/lib/types";
+import { BOOKING_SYSTEM_LABELS, CHANNEL_LABELS, CURRENCIES, DEAL_STAGES, SERVICE_LABELS, SERVICE_TYPES, STAGE_LABELS, type Currency, type DealStage, type Note, type ServiceType, type Touchpoint } from "@/lib/types";
 
 type D = DashboardData["deals"][number];
 
-const sections = ["Overzicht", "Communicatie", "Product", "Automatisering", "Financiën"] as const;
+const sections = ["Overzicht", "Communicatie", "Notities", "Product", "Automatisering", "Financiën"] as const;
 const temperatures = {warm:"Warm", koud:"Koud", later:"Later", stop:"Geen interesse", gesloten:"Gesloten"};
 const safeLink = (url: string | null | undefined) => url && /^https?:\/\//i.test(url) ? url : null;
 
-export function DealCard({ deal, today, onMove, focused = false, history = [] }: { deal: D; today: string; focused?: boolean; history?: Touchpoint[]; onMove: (id: string, s: DealStage) => void }) {
+export function DealCard({ deal, today, onMove, focused = false, history = [], notes = [] }: { deal: D; today: string; focused?: boolean; history?: Touchpoint[]; notes?: Note[]; onMove: (id: string, s: DealStage) => void }) {
   const [edit, setEdit] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [section, setSection] = useState<typeof sections[number]>("Overzicht");
@@ -99,6 +100,7 @@ export function DealCard({ deal, today, onMove, focused = false, history = [] }:
         <button type="button" className="btn-ghost" onClick={()=>setEdit(v=>!v)}>Gegevens bewerken</button>
         <Link href={`/pipeline/${deal.id}/offerte`} className="btn-ghost">Bookingpage-offerte</Link></div>
       </section>}
+      {focused && <CustomerNotesPanel dealId={deal.id} notes={notes} hidden={section !== "Notities"} />}
       {((focused && section==="Communicatie") || (!focused && expanded)) && <section className="space-y-3 border-t border-line pt-3" data-testid="kaart-communicatie">
         {open && !outreachHeld && <ReminderPanel deal={deal} today={today} onMove={onMove}/>}
         {deal.contact_pitch && !focused && <p className="text-xs break-words text-muted">{deal.contact_pitch}</p>}

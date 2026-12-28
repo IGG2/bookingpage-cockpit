@@ -5,6 +5,7 @@ import { getRepo } from "./index";
 import { ContactSegmentPatch, DealPatch, FxRateInput, GoalInput, NoteInput, PaymentInput, ProjectInput, SubscriptionInput, TaskImportInput, TaskInput, TaskStatusInput, type ContactMomentIn, type QuickAddLead, type TaskIn } from "./schemas";
 import { newIntakeToken } from "./intake";
 import { readProspectFile } from "./prospect-file";
+import { saveCustomerNote, type CustomerNoteIn } from "./customer-notes";
 import * as svc from "./service";
 import { z } from "zod";
 
@@ -140,6 +141,15 @@ export async function createGoalAction(input: z.input<typeof GoalInput>) {
 export async function addNoteAction(input: z.input<typeof NoteInput>) {
   await (await getRepo()).insert("notes", NoteInput.parse(input));
   done();
+}
+export async function addCustomerNoteAction(input: CustomerNoteIn) {
+  try {
+    const result = await saveCustomerNote(await getRepo(), input);
+    if (result.ok) revalidatePath("/pipeline");
+    return result;
+  } catch {
+    return { ok: false, error: "De notitie kon niet worden opgeslagen. Probeer het opnieuw." } as const;
+  }
 }
 export async function setRoutineAction(date: string, isDone: boolean) {
   await (await getRepo()).setRoutine(date, isDone);
