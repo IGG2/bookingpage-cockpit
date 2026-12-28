@@ -1,4 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { reset } from "./helpers";
+
+test("mobiel: klantnotitie invoeren en teruglezen op een smal scherm", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.goto("/pipeline?tab=wacht");
+  await page.locator("article", { hasText: "Salon Glow" }).getByRole("link", { name: "Klantkaart openen" }).click();
+  const tab = page.getByRole("button", { name: "Notities", exact: true });
+  await tab.click();
+  const panel = page.getByRole("region", { name: "Klantnotities" });
+  await panel.getByRole("textbox", { name: "Nieuwe notitie" }).fill("Vrijdag de planning bevestigen.");
+  await panel.getByRole("button", { name: "Notitie opslaan" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Notitie opgeslagen.");
+  await expect(panel.getByRole("listitem")).toContainText("Vrijdag de planning bevestigen.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/template-studio-klantnotities-mobiel.png", fullPage: true });
+});
 
 test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async ({ page }) => {
   await page.goto("/");

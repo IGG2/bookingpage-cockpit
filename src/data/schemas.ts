@@ -56,7 +56,7 @@ export const SubscriptionInput = z.object({
 });
 export const FxRateInput = z.object({ date: day, usd_to_srd: z.number().positive() });
 export const GoalInput = z.object({ title: text, target: z.number().int().positive(), current: z.number().int().nonnegative().optional(), deadline: day });
-export const NoteInput = z.object({ body: text, contact_id: z.string().nullable().optional() });
+export const NoteInput = z.object({ body: text });
 
 export const TaskStatusInput = z.enum(TASK_STATUSES);
 export const TaskInput = z.object({

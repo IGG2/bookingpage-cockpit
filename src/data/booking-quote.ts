@@ -22,5 +22,5 @@ export async function saveBookingQuote(repo: Repo, input: { id: string; dealId: 
   const customer = await quoteCustomer(repo, input.dealId);
   if (!customer) return null;
   const text = bookingQuoteText(customer.company || customer.name, input.selection);
-  return repo.saveBookingQuoteNote({ id: input.id, contact_id: customer.id, body: bookingQuoteNote(input.dealId, input.selection, text) });
+  return repo.saveNoteOnce({ id: input.id, contact_id: customer.id, body: bookingQuoteNote(input.dealId, input.selection, text) });
 }

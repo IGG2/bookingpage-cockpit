@@ -92,7 +92,8 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const waiting = openDeals.filter((d) => d.wait);
   const remindersDue = waiting.filter((d) => reminderReady(d,today));
   const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
-  const notes = data.notes.filter(note => !readBookingQuoteNote(note.body)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  const notes = data.notes.filter(note => note.contact_id === null && !readBookingQuoteNote(note.body))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
 
   return (
