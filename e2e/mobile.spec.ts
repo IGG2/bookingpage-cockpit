@@ -19,6 +19,10 @@ test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async 
   await expect(page).toHaveURL(/category=demo/);
   await expect(page.getByRole("cell", { name: "Voorbeeld booking" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Voorbeeld cockpit" })).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Actuele projectcapaciteit"})).toBeVisible();
+  await page.getByRole("navigation",{name:"Filter producttype"}).getByRole("link",{name:"Webshops"}).click();
+  await expect(page.getByRole("cell",{name:"Voorbeeld winkel"})).toBeVisible();
+  await expect(page.getByRole("cell",{name:"Voorbeeld booking"})).toHaveCount(0);
   const noGlobalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(noGlobalOverflow).toBe(true);
 });
