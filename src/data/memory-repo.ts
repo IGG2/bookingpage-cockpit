@@ -1,9 +1,9 @@
-import type { IntakeRun, RoutineCheck } from "@/lib/types";
+import type { CustomerAppointment, IntakeRun, RoutineCheck } from "@/lib/types";
 import type { IntakeReport } from "@/lib/intake";
 import { canonicalWebsite, igHandle, websiteKey, INTAKE_DAILY_LIMIT, type IntakeItemIn, type IntakeResult } from "@/lib/intake";
 import { normalizePhone } from "@/lib/phone";
 import { localDay } from "@/lib/today";
-import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, RowMatch, Table, Tables } from "./repo";
 
 const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
   contacts: { company: null, industry: null, phone: null, email: null, instagram: null, source_channel: null, phone_e164: null, source_id: null, priority: null, pitch: null, source_status: null, source_phase: null, source_note: null, location: null, website: null, whatsapp_ok: null, source_url: null, source_checked_on: null, origin: null, booking_system: null, booking_system_name: null },
@@ -15,19 +15,35 @@ const DEFAULTS: { [T in Table]: Partial<Tables[T]> } = {
   fx_rates: {},
   goals: { current: 0 },
   notes: { contact_id: null },
+  customer_appointments: { scheduled_time: null, status: "gepland", note: null },
   tasks: { project_id: null, status: "te_doen", priority: "normaal", due_date: null, next_step: null, source_url: null, import_key: null },
 };
-const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", touchpoints: "at" };
+const STAMP: Partial<Record<Table, "created_at" | "at">> = { contacts: "created_at", deals: "created_at", projects: "created_at", goals: "created_at", notes: "created_at", tasks: "created_at", customer_appointments: "created_at", touchpoints: "at" };
 
 type StoredKey = IntakeKeyInfo & { key_hash: string };
 type Store = { [T in Table]: Tables[T][] } & { routine: RoutineCheck[]; intake_keys: StoredKey[]; intake_runs: (IntakeRun & { key_id: string })[] };
-export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], routine: [], intake_keys: [], intake_runs: [] });
+export const emptyStore = (): Store => ({ contacts: [], deals: [], touchpoints: [], projects: [], payments: [], subscriptions: [], fx_rates: [], goals: [], notes: [], tasks: [], customer_appointments: [], routine: [], intake_keys: [], intake_runs: [] });
 
 /** In-memory opslag voor demo-modus en tests. */
 export class MemoryRepo implements Repo {
   constructor(public store: Store = emptyStore()) {}
 
-  async list<T extends Table>(t: T) { return structuredClone(this.store[t]) as Tables[T][]; }
+  async list<T extends Table>(t: T, match?: RowMatch<T>) {
+    const rows = this.store[t] as Tables[T][];
+    const ids = new Set(match?.values);
+    return structuredClone(match ? rows.filter(row => ids.has(String(row[match.column]))) : rows);
+  }
+
+  async listCustomerAppointments(contactId: string) {
+    return { appointments: await this.list("customer_appointments", { column: "contact_id", values: [contactId] }), available: true };
+  }
+
+  async setCustomerAppointmentStatus(contactId: string, appointmentId: string, status: CustomerAppointment["status"]) {
+    const a = this.store.customer_appointments.find(row => row.id === appointmentId && row.contact_id === contactId);
+    if (!a) return false;
+    a.status = status;
+    return true;
+  }
 
   async insert<T extends Table>(t: T, row: NewRow<T>) {
     return this.insertWithId(t, row, crypto.randomUUID());
@@ -50,6 +66,9 @@ export class MemoryRepo implements Repo {
     const stamp = STAMP[t];
     const now = new Date().toISOString();
     const full = { ...DEFAULTS[t], ...(stamp ? { [stamp]: now } : {}), ...(t === "tasks" ? { updated_at: now } : {}), ...row, id } as Tables[T];
+    if (t === "customer_appointments" && !this.store.contacts.some(contact => contact.id === (full as CustomerAppointment).contact_id)) {
+      throw new Error("Klant niet gevonden");
+    }
     if (t === "contacts") this.contactRules(full as Tables["contacts"]);
     if (t === "deals") this.wonRule(full as Tables["deals"], null);
     (this.store[t] as Tables[T][]).push(full);
@@ -75,6 +94,7 @@ export class MemoryRepo implements Repo {
 
   async remove(t: Table, id: string) {
     (this.store[t] as { id: string }[]) = (this.store[t] as { id: string }[]).filter((r) => r.id !== id);
+    if (t === "contacts") this.store.customer_appointments = this.store.customer_appointments.filter(row => row.contact_id !== id);
     if (t === "projects") {
       for (const task of this.store.tasks) {
         if (task.project_id === id) {

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IntakeRun, Note } from "@/lib/types";
-import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, Table, Tables } from "./repo";
+import type { CustomerAppointment, IntakeRun, Note } from "@/lib/types";
+import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewRow, ProspectImportResult, Repo, RowMatch, Table, Tables } from "./repo";
 
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
@@ -13,20 +13,43 @@ export class SupabaseRepo implements Repo {
   }
 
   /** Gepagineerd (PostgREST geeft max. 1000 rijen per verzoek), zodat grote lijsten nooit worden afgekapt. */
-  async list<T extends Table>(t: T) {
+  async list<T extends Table>(t: T, match?: RowMatch<T>) {
+    if (match?.values.length === 0) return [];
+    return this.readRows(t, match);
+  }
+
+  private async readRows<T extends Table>(t: T, match?: RowMatch<T>) {
     const rows: Tables[T][] = [];
     const pageSize = 500;
     let lastId: string | undefined;
     while (true) {
       let query = this.sb.from(t).select("*").eq("workspace_id", this.ws).order("id").limit(pageSize);
+      if (match) query = query.in(String(match.column), match.values);
       if (lastId) query = query.gt("id", lastId);
-      const page = this.check(await query) as Tables[T][];
+      const result = await query;
+      if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
+      const page = result.data as Tables[T][];
       rows.push(...page);
       if (page.length < pageSize) break;
       lastId = (page[page.length - 1] as { id: string }).id;
     }
     // numeric komt als string terug uit PostgREST
     return t === "fx_rates" ? (rows.map((r) => ({ ...r, usd_to_srd: Number((r as Tables["fx_rates"]).usd_to_srd) })) as Tables[T][]) : rows;
+  }
+  async listCustomerAppointments(contactId: string) {
+    try {
+      return { appointments: await this.list("customer_appointments", { column: "contact_id", values: [contactId] }), available: true };
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && ["42P01", "PGRST205"].includes(String(error.code))) {
+        return { appointments: [], available: false };
+      }
+      throw error;
+    }
+  }
+  async setCustomerAppointmentStatus(contactId: string, appointmentId: string, status: CustomerAppointment["status"]) {
+    const row = this.check(await this.sb.from("customer_appointments").update({ status })
+      .eq("workspace_id", this.ws).eq("contact_id", contactId).eq("id", appointmentId).select("id").maybeSingle());
+    return !!row;
   }
   async insert<T extends Table>(t: T, row: NewRow<T>) {
     return this.check(await this.sb.from(t).insert({ ...row, workspace_id: this.ws }).select().single()) as Tables[T];

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const sections = {
   Verkoop: [
     { href: "/pipeline", label: "Pipeline" },
+    { href: "/klanten", label: "Klanten" },
     { href: "/verkoop/koude-leads", label: "Koude leads" },
     { href: "/verkoop/reacties", label: "Reactie-inbox" },
     { href: "/outreach/agent", label: "Agent" },
@@ -24,7 +25,7 @@ export function SectionNav({ section }: { section: keyof typeof sections }) {
   return (
     <nav aria-label={section} className="flex flex-wrap gap-1.5 border-b border-line pb-3">
       {sections[section].map(({ href, label }) => (
-        <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="chip min-h-9">
+        <Link key={href} href={href} aria-current={path === href || (href === "/klanten" && path.startsWith("/klanten/")) ? "page" : undefined} className="chip min-h-9">
           {label}
         </Link>
       ))}
