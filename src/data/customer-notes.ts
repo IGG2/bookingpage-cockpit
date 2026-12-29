@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { readBookingQuoteNote } from "@/lib/booking-quotes";
-import { CUSTOMER_NOTE_MAX_LENGTH } from "@/lib/customer-notes";
+import { CUSTOMER_NOTE_MAX_LENGTH, isSystemNote } from "@/lib/customer-notes";
 import type { Repo } from "./repo";
 
 const CustomerNoteInput = z.object({
   id: z.uuid(),
   dealId: z.uuid(),
-  body: z.string().trim().min(1).max(CUSTOMER_NOTE_MAX_LENGTH).refine(body => !readBookingQuoteNote(body)),
+  body: z.string().trim().min(1).max(CUSTOMER_NOTE_MAX_LENGTH).refine(body => !isSystemNote(body)),
 });
 
 export type CustomerNoteIn = z.input<typeof CustomerNoteInput>;

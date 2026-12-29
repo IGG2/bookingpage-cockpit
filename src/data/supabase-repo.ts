@@ -6,6 +6,7 @@ import type { ContactMoment, ImportedProspect, ImportedTask, IntakeKeyInfo, NewR
 /** Supabase-opslag; RLS beperkt alles tot de workspace van de gebruiker. */
 export class SupabaseRepo implements Repo {
   constructor(private sb: SupabaseClient, private ws: string) {}
+  get workspaceId() { return this.ws; }
 
   private check<T>(r: { data: T | null; error: { message: string } | null }): T {
     if (r.error) throw new Error(r.error.message);

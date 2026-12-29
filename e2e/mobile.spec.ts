@@ -34,7 +34,7 @@ test("mobiel: hoofdmenu, instellingen en infrastructure zijn bereikbaar", async 
   await expect(page.getByRole("heading", { level: 1, name: /^Vandaag:/ })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Hoofdmenu" });
   await expect(nav).toBeVisible();
-  for (const label of ["Vandaag", "Verkoop", "Uitvoering", "Financiën"]) {
+  for (const label of ["Vandaag", "Verkoop", "Uitvoering", "Financiën", "Offertes", "Pricing"]) {
     await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await page.getByRole("link", { name: "Instellingen en koppelingen" }).filter({ visible: true }).click();

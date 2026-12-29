@@ -9,7 +9,7 @@ import { getRepo } from "@/data";
 import { getDashboardData } from "@/data/service";
 import { Amount } from "@/components/finance/Amount";
 import { AddGoal, GoalStep, QuickNote, WeekRhythm } from "@/components/today/TodayClient";
-import { readBookingQuoteNote } from "@/lib/booking-quotes";
+import { isSystemNote } from "@/lib/customer-notes";
 import { monthPeriods } from "@/lib/finance";
 import { realizedIncome } from "@/lib/forecast";
 import { latestRate } from "@/lib/money";
@@ -92,7 +92,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   const waiting = openDeals.filter((d) => d.wait);
   const remindersDue = waiting.filter((d) => reminderReady(d,today));
   const week = Array.from({ length: 7 }, (_, i) => format(addDays(startOfISOWeek(todayDate), i), "yyyy-MM-dd"));
-  const notes = data.notes.filter(note => note.contact_id === null && !readBookingQuoteNote(note.body))
+  const notes = data.notes.filter(note => note.contact_id === null && !isSystemNote(note.body))
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "America/Paramaribo" }).format(now));
 

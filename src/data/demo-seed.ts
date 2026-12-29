@@ -3,6 +3,7 @@ import type { Table, NewRow } from "./repo";
 import { addDays, format } from "date-fns";
 import { MemoryRepo } from "./memory-repo";
 import { localDay } from "@/lib/today";
+import { getOffers, recordOffer } from "./offers";
 
 const d = (n: number) => format(addDays(new Date(localDay(new Date()) + "T12:00:00"), n), "yyyy-MM-dd");
 const ts = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
@@ -31,7 +32,7 @@ export async function seedDemo(repo: MemoryRepo) {
   await repo.update("contacts", bloom, { booking_system: "heeft", booking_system_name: "eigen app" });
   await repo.update("contacts", serene, { booking_system: "geen" });
 
-  await fixture(repo, "deals", glow, { contact_id: glow, service: "booking", value_cents: 450000, currency: "SRD", stage: "offerte", probability: 60, next_action: "Offerte nabellen", next_action_date: d(-1), expected_close: d(10) });
+  const glowDeal = await fixture(repo, "deals", glow, { contact_id: glow, service: "booking", value_cents: 450000, currency: "SRD", stage: "offerte", probability: 60, next_action: "Offerte nabellen", next_action_date: d(-1), expected_close: d(10) });
   await fixture(repo, "deals", joy, { contact_id: joy, service: "booking", value_cents: 35000, currency: "USD", stage: "gesprek", probability: 40, next_action: "Demo sturen", next_action_date: d(0), expected_close: d(14) });
   await fixture(repo, "deals", ray, { contact_id: ray, service: "website", value_cents: 60000, currency: "USD", stage: "benaderd", probability: 20, next_action: null, next_action_date: null, expected_close: d(25) });
   await fixture(repo, "deals", lux, { contact_id: lux, service: "booking", value_cents: 300000, currency: "SRD", stage: "nieuw", probability: 10, next_action: "Eerste bericht sturen", next_action_date: d(2) });
@@ -57,6 +58,12 @@ export async function seedDemo(repo: MemoryRepo) {
   await fixture(repo, "tasks", "Meldingen controleren", { title: "Meldingen controleren", workstream: "beheer", status: "afgerond" });
 
   await fixture(repo, "payments", "serene-deposit", { deal_id: sereneDeal.id, amount_cents: 150000, currency: "SRD", type: "aanbetaling", status: "ontvangen", date: d(-1) });
+  await recordOffer(repo, { kind: "external", dealId: glowDeal.id, delivery: { day: d(-4), channel: "whatsapp" },
+    document: { reference: "DEMO-002", setup: 450000, monthly: 95000, currency: "SRD", url: null, text: "Business met automatische herinneringen." } });
+  await recordOffer(repo, { kind: "external", dealId: won.id, delivery: { day: d(-23), channel: "mail" },
+    document: { reference: "DEMO-001", setup: 40000, monthly: 2500, currency: "USD", url: null, text: "Boekingspagina inclusief hosting en onderhoud." } });
+  const accepted = (await getOffers(repo, d(0))).rows.find(row => row.dealId === won.id)!;
+  await recordOffer(repo, { kind: "status", id: accepted.id, status: "akkoord" });
   await fixture(repo, "payments", "kev-deposit", { project_id: pKev.id, amount_cents: 20000, currency: "USD", type: "aanbetaling", status: "ontvangen", date: d(-10) });
   await fixture(repo, "payments", "kev-balance", { project_id: pKev.id, amount_cents: 20000, currency: "USD", type: "eindbetaling", status: "verwacht", date: d(6) });
   await fixture(repo, "payments", "mama-balance", { project_id: pMama.id, amount_cents: 500000, currency: "SRD", type: "eindbetaling", status: "ontvangen", date: d(-8) });
