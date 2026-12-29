@@ -20,6 +20,7 @@ export type ContactMoment = {
 
 /** Opslag-interface; zelfde contract voor Supabase en de in-memory demo. */
 export interface Repo {
+  readonly workspaceId: string;
   list<T extends Table>(table: T): Promise<Tables[T][]>;
   insert<T extends Table>(table: T, row: NewRow<T>): Promise<Tables[T]>;
   saveNoteOnce(note: Pick<Note, "id" | "contact_id" | "body">): Promise<Note>;

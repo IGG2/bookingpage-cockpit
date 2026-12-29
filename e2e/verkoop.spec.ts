@@ -6,7 +6,7 @@ test("hoofdnavigatie, zoekfilters en vaste verkoopweergaven werken op mobiel", a
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/vandaag");
   const menu = page.getByRole("navigation", { name: "Hoofdmenu" });
-  await expect(menu.getByRole("link")).toHaveText(["Vandaag", "Verkoop", "Uitvoering", "Financiën"]);
+  await expect(menu.getByRole("link")).toHaveText(["Vandaag", "Verkoop", "Uitvoering", "Financiën", "Offertes", "Pricing"]);
   await expect(page.getByRole("heading", { name: "AI-opvolgagent" })).toBeVisible();
   await menu.getByRole("link", { name: "Verkoop" }).click();
   await page.getByRole("searchbox", { name: "Zoek in de pipeline" }).fill("bestaat niet");

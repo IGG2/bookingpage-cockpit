@@ -57,12 +57,27 @@ Open in **Pipeline** een **Klantkaart** en kies **Notities**. Schrijf een intern
 **Notitie opslaan**. Eerdere notities staan er met datum en tijd, nieuwste bovenaan.
 Andere deals voor dezelfde klant tonen dezelfde notities. Algemene notities schrijf je op **Vandaag**.
 
-### Bookingpage-offertes
+### Offertes en Pricing
 
-Open een klantkaart vanuit **Pipeline** en kies **Bookingpage-offerte**. Kies een pakket, extra agenda’s,
-WhatsApp-herinneringen en eventueel maatwerk. Cockpit berekent inrichting en abonnement apart.
-Via **Concept opslaan** blijft de prijsversie bij de deal bewaard. Via **Afdrukken / PDF** of **Kopieer offerte**
-maak je de tekst klaar voor eigen gebruik. Een concept is geen contactmoment of betaling.
+**Pricing** beheert de standaardprijzen in SRD. Bewerk per pakket de naam, agenda’s, het omzetdashboard,
+WhatsApp-herinneringen en de eenmalige en maandelijkse prijs. Voeg vaste extra’s of opties op aanvraag toe.
+Een eigen prijslijst voor een klant blijft los van latere standaardwijzigingen tot je **Standaardprijzen herstellen** kiest.
+In de offerte kun je ook alleen voor die versie een totaalprijs afspreken.
+
+Open **Offertes → Nieuwe offerte** of **Bookingpage-offerte** op de klantkaart. Met **Concept opslaan**
+bewaar je de tekst en de bedragen van die versie. Gebruik **Open WhatsApp**, **Open e-mail**, kopiëren of PDF.
+Een klik op een deellink opent alleen de bijbehorende app. Bevestig het kanaal en de verzenddatum na het versturen.
+Gebruik **Extra verzending registreren** voor een tweede kanaal bij dezelfde offerte. De waarde telt één keer mee.
+
+Gebruik **Verzending registreren** voor een offerte die buiten Cockpit is opgesteld. Vul een unieke referentie per deal,
+datum, kanaal, valuta, bedragen en eventueel de documentlink of tekst in. Er is geen automatische import van een
+mailbox of WhatsApp-geschiedenis. **Te controleren** toont aanwijzingen uit klantkaarten, gesprekken en offertelinks.
+Alleen bevestigde verzendingen verschijnen in **Verstuurd**. Markeer achterhaalde versies als **Vervangen**.
+
+Het dashboard splitst de geselecteerde open en geaccepteerde offertes per valuta uit naar inrichting en maandbedrag.
+**Inkomsten** telt ontvangen betalingen en actieve abonnementen uit Financiën voor deals met verstuurde offertes.
+De offertestatus boekt geen betaling en maakt geen abonnement aan. De bestaande afgeschermde notitieopslag bewaart
+versies van prijzen, offertes en verzendingen apart van de vrije klantnotities. Er is geen databasemigratie nodig.
 
 ### Dagelijkse prospect-intake (Claude)
 

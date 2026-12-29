@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSystemNote } from "@/lib/customer-notes";
 import { BOOKING_SYSTEMS, CHANNELS, CURRENCIES, DEAL_STAGES, PROJECT_STAGES, SERVICE_TYPES, TASK_PRIORITIES, TASK_STATUSES, TASK_WORKSTREAMS } from "@/lib/types";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum als JJJJ-MM-DD");
@@ -56,7 +57,7 @@ export const SubscriptionInput = z.object({
 });
 export const FxRateInput = z.object({ date: day, usd_to_srd: z.number().positive() });
 export const GoalInput = z.object({ title: text, target: z.number().int().positive(), current: z.number().int().nonnegative().optional(), deadline: day });
-export const NoteInput = z.object({ body: text });
+export const NoteInput = z.object({ body: text.refine(body => !isSystemNote(body)) });
 
 export const TaskStatusInput = z.enum(TASK_STATUSES);
 export const TaskInput = z.object({
