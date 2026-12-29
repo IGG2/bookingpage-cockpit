@@ -90,6 +90,16 @@ Volg werk per status, werkgebied of project. De kaart op Vandaag toont opdrachte
 
 Via **Opdrachten → Opdrachten importeren** kun je maximaal 200 opdrachten tegelijk toevoegen uit een JSON-bestand. Gebruik `version` met waarde `1` en een `tasks`-lijst. Elke opdracht heeft minimaal `import_key` (een vaste sleutel van kleine letters, cijfers, `/`, `_` en `-`), `title` en `workstream`. Optioneel zijn `status`, `priority`, `due_date` (JJJJ-MM-DD), `next_step` en `source_url`. Herimport met dezelfde sleutel behoudt de eerder ingevoerde opdracht en latere wijzigingen. Koppel geïmporteerde opdrachten via **Bewerken** aan een project.
 
+### Dagelijkse AI-assistent
+
+Open **Vandaag → AI-assistent** en kies 30, 60 of 120 minuten. Cockpit maakt het dagplan uit open
+opdrachten, projectdeadlines, nieuwe reacties en geplande klantopvolging. Je opent acties rechtstreeks
+of werkt een opdrachtstatus bij vanuit het plan. Geblokkeerde en wachtende opdrachten staan apart.
+
+Activeer AI-advies voor de bestaande OpenAI-werkruimte met `COCKPIT_ASSISTANT_AI=1` in Vercel.
+Een modelaanroep gebeurt via **Maak een aanpak met AI**. Alleen actienummers, categorieën, urgentie,
+prioriteit en geschatte minuten worden meegestuurd. Demomodus geeft een voorbeeldadvies.
+
 ## Ontwikkelen
 
 ```bash

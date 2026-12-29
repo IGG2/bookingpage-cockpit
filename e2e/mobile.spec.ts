@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { reset } from "./helpers";
 
+test("mobiel: het dagplan en het AI-advies blijven binnen de schermbreedte", async ({ page, request }) => {
+  await reset(request, "demo");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/assistent?tijd=60");
+  await expect(page.getByRole("heading", { name: "Dagplan" })).toBeVisible();
+  await page.getByRole("button", { name: "Maak een aanpak met AI" }).click();
+  await expect(page.getByRole("region", { name: "AI-advies per actie" }).getByRole("listitem").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "test-results/template-studio-assistent-mobiel.png", fullPage: true });
+});
+
 test("mobiel: klantnotitie invoeren en teruglezen op een smal scherm", async ({ page, request }) => {
   await reset(request, "demo");
   await page.setViewportSize({ width: 320, height: 790 });

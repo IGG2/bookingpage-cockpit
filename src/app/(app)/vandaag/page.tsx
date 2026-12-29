@@ -99,7 +99,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-5">
       <section className="space-y-5" data-testid="dagbriefing" aria-labelledby="dagbriefing-titel">
-        <header className="flex items-center gap-4 pb-1">
+        <header className="flex flex-wrap items-center gap-4 pb-1">
           <div aria-hidden className="flex h-[60px] w-14 shrink-0 flex-col items-center justify-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.05)]">
             <span className="text-[11px] font-semibold leading-none text-danger">{format(todayDate, "EEE", { locale: nl })}</span>
             <span className="font-[family-name:var(--font-display)] text-[28px] font-normal leading-[1.05] tracking-[-0.03em]">{format(todayDate, "d")}</span>
@@ -108,6 +108,7 @@ export default async function VandaagPage({ searchParams }: { searchParams: Prom
             <p className="text-[15px] text-muted first-letter:uppercase">{format(todayDate, "EEEE d MMMM", { locale: nl })}</p>
             <h1 className="large-title"><span className="sr-only">Vandaag: </span>{greet(hour)}</h1>
           </div>
+          <Link href="/assistent" className="btn-ghost sm:ml-auto">AI-assistent</Link>
         </header>
         <section className="space-y-3" data-testid="sales-command" aria-label="Dagelijkse verkoopdoelen">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title mb-0">Dagelijkse verkoopdoelen</h2><Link href="/verkoop/reacties" className="text-sm text-accent">{metrics.reviewBacklog} {metrics.reviewBacklog===1?"reactie":"reacties"} te beoordelen</Link></div>
