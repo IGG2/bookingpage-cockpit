@@ -1,3 +1,4 @@
+import { OUTREACH_ACTIVATION_APPROVED } from "@/lib/booking-pitch";
 import { agentConfig, providerConfigured, sameSecret, sendFollowup, workerRpc } from "@/integrations/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,8 @@ export async function GET(request: Request) {
     return Response.json({ ok: false }, { status: 401 });
   }
   if (!providerConfigured(config)) return Response.json({ ok: true, status: "waiting_for_whatsapp" });
+
+  if (!OUTREACH_ACTIVATION_APPROVED) return Response.json({ ok: true, status: "activation_blocked" });
 
   try {
     const rpc = workerRpc(config);
